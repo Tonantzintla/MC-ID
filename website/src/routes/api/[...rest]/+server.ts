@@ -81,18 +81,19 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
 
 <details>
   <summary>Error Handling</summary>
-  <p>All endpoints return standardized error responses with proper HTTP status codes. Error responses include:</p>
+  <p>Errors use the HTTP status code and a JSON body with these fields:</p>
   <ul>
-    <li><code>error</code>: Error category (e.g., "Bad Request", "Unauthorized")</li>
+    <li><code>defined</code>: <code>true</code> when the error is one of the documented errors for the endpoint</li>
+    <li><code>code</code>: Machine-readable error code (e.g., "UNAUTHORIZED", "FORBIDDEN", "TOO_MANY_REQUESTS")</li>
+    <li><code>status</code>: HTTP status code</li>
     <li><code>message</code>: Human-readable error message</li>
-    <li><code>statusCode</code>: HTTP status code</li>
-    <li><code>timestamp</code>: ISO 8601 timestamp when the error occurred</li>
+    <li><code>data</code>: Optional extra context, such as <code>reason</code></li>
   </ul>
 </details>
 
 <details>
   <summary>Rate Limiting</summary>
-  <p>The API implements rate limiting to prevent abuse. If you exceed the limits, you'll receive a 429 status code.</p>
+  <p>API keys can be rate limited. When a key exceeds its limit, the API returns 429 with code <code>TOO_MANY_REQUESTS</code> and <code>data.tryAgainIn</code>, the milliseconds until the key can be used again.</p>
 </details>
 `,
           version: "1",
@@ -150,7 +151,10 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
           { content: await auth.api.generateOpenAPISchema(), title: "Better-Auth API", slug: "better-auth-api" }
         ],
         pageTitle: "API Documentation",
-        theme: "saturn",
+        theme: "deepSpace",
+        expandAllModelSections: true,
+        defaultOpenAllTags: true,
+        showOperationId: true,
         metaData: {
           title: "Documentation | MC-ID API",
           description: "Documentation for the MC-ID API",
