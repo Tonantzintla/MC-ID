@@ -4,6 +4,7 @@
   "description": "The MC-ID project",
   "author": "Tonantzintla",
   "license": "GPL-3.0-only",
+  "packageManager": "pnpm@12.30.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/Tonantzintla/MC-ID"
