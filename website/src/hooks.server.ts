@@ -1,14 +1,16 @@
-import { building } from "$app/environment";
-import { getOAuthQuery } from "$lib/oauth-query";
-import { UserRole } from "$lib/roles";
-import { auth } from "$lib/server/auth"; // path to your auth file
-import { cleanupDbCron } from "$lib/server/crons/cleanup-db";
-import { redirect, type Handle, type ServerInit } from "@sveltejs/kit";
-import { sequence } from "@sveltejs/kit/hooks";
+import { building } from "$app/env";
+import { redirect } from "@sveltejs/kit";
+import { sequence, type Handle, type ServerInit } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
+import { runMigrations } from "#db/migrate";
+import { getOAuthQuery } from "#lib/oauth-query";
+import { UserRole } from "#lib/roles";
+import { auth } from "#lib/server/auth"; // path to your auth file
+import { cleanupDbCron } from "#lib/server/crons/cleanup-db";
 
 export const init: ServerInit = async () => {
   if (!building) {
+    await runMigrations();
     cleanupDbCron.execute();
     cleanupDbCron.start();
     console.info("[Cron] Database cleanup cron job executed and started");
@@ -21,6 +23,22 @@ export const init: ServerInit = async () => {
     });
   }
 };
+
+const formContentTypes = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+
+// SvelteKit's CSRF check is off (`csrf.trustedOrigins: ["*"]`) because it also rejects form POSTs without an Origin
+// header, which is how OAuth clients call the token, revoke and introspect endpoints server-to-server. This is the same
+// check, minus /api/auth: better-auth runs its own origin check there.
+const csrfHandler = (async ({ event, resolve }) => {
+  const { request, url } = event;
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const isForm = !contentType || formContentTypes.includes(contentType);
+  const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
+  if (isForm && isMutation && request.headers.get("origin") !== url.origin && !url.pathname.startsWith("/api/auth/")) {
+    return new Response(`Cross-site ${request.method} form submissions are forbidden`, { status: 403 });
+  }
+  return resolve(event);
+}) satisfies Handle;
 
 const protectedRouteGroupName = "(protected)";
 const protectedAdminRouteGroupName = "(admin)";
@@ -106,6 +124,7 @@ const headersHandler = (async ({ event, resolve }) => {
 }) satisfies Handle;
 
 export const handle = sequence(
+  csrfHandler,
   betterAuthHandler,
   betterAuthSessionHandler,
   protectedHandler,

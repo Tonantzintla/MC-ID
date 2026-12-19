@@ -1,16 +1,16 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import * as Card from "$lib/components/ui/card";
-  import * as Item from "$lib/components/ui/item";
-  import { Separator } from "$lib/components/ui/separator";
-  import type { PrimaryMcAccount } from "$lib/types/global";
   import Book from "@lucide/svelte/icons/book";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Code from "@lucide/svelte/icons/code";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import LinkIcon from "@lucide/svelte/icons/link";
   import User from "@lucide/svelte/icons/user";
+  import * as Card from "#lib/components/ui/card";
+  import * as Item from "#lib/components/ui/item";
+  import { Separator } from "#lib/components/ui/separator";
+  import type { PrimaryMcAccount } from "#lib/types/global";
 
   const primaryMcAccount = $derived<PrimaryMcAccount | undefined>(page.data?.primaryMcAccount);
 
@@ -18,19 +18,19 @@
     {
       title: "Profile Settings",
       description: "Manage your account details and preferences.",
-      href: resolve("/dashboard/settings/profile"),
+      href: resolve("dashboard/settings/profile"),
       icon: User
     },
     {
       title: "Connections",
       description: "Link your Minecraft, Discord, and other accounts.",
-      href: resolve("/dashboard/connections"),
+      href: resolve("dashboard/connections"),
       icon: LinkIcon
     },
     {
       title: "Developer Portal",
       description: "Register applications and manage API keys.",
-      href: resolve("/dashboard/developer"),
+      href: resolve("dashboard/developer"),
       icon: Code
     },
     {

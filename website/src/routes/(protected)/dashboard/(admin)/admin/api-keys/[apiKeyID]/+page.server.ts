@@ -1,9 +1,9 @@
-import { db } from "$lib/server/db";
-import { apikey } from "$lib/shared/db/schema";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { db } from "#db";
+import { apikey } from "#lib/shared/db/schema";
 import type { Actions, PageServerLoad } from "./$types";
 import { deleteKeySchema, updateKeySchema } from "./schema";
 

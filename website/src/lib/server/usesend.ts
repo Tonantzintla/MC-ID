@@ -1,8 +1,6 @@
-import { dev } from "$app/environment";
-import { env } from "$env/dynamic/private";
+import { dev } from "$app/env";
+import { USESEND_API_KEY, USESEND_BASE_URL } from "$app/env/private";
 import { UseSend } from "usesend-js";
-
-const { USESEND_API_KEY, USESEND_BASE_URL } = env;
 
 if (dev) {
   if (!USESEND_API_KEY) throw new Error("USESEND_API_KEY is not set");

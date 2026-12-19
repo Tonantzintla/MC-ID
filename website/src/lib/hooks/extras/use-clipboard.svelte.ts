@@ -10,7 +10,7 @@ type Options = {
  *
  * ```svelte
  * <script lang="ts">
- * 		import { UseClipboard } from "$lib/hooks/use-clipboard.svelte";
+ * 		import { UseClipboard } from "#lib/hooks/use-clipboard.svelte";
  *
  * 		const clipboard = new UseClipboard();
  * </script>

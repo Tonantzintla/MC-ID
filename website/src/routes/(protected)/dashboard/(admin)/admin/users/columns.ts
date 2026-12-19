@@ -1,15 +1,16 @@
 import { DateTooltip } from "$components/data-table";
+import type { DataTableFeatures } from "$components/data-table/features";
 import DataTableSortingButton from "$components/data-table/sorting-button.svelte";
-import type { UserRole } from "$lib/roles";
 import { Checkbox } from "$ui/checkbox";
-import { renderComponent, renderSnippet } from "$ui/data-table";
-import type { ColumnDef } from "@tanstack/table-core";
+import { renderComponent, renderSnippet } from "@tanstack/svelte-table";
+import type { ColumnDef } from "@tanstack/svelte-table";
 import type { UserWithRole } from "better-auth/plugins";
 import { toDate } from "date-fns";
+import type { UserRole } from "#lib/roles";
 import DataTableActions from "./data-table-actions.svelte";
 import { rolesSnippet } from "./snippets.svelte";
 
-export const columns: ColumnDef<UserWithRole>[] = [
+export const columns: ColumnDef<DataTableFeatures, UserWithRole>[] = [
   {
     id: "select",
     header: ({ table }) =>

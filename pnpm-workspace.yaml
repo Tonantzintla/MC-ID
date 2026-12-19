@@ -7,5 +7,13 @@ allowBuilds:
   sharp: true
   simple-git-hooks: true
   workerd: true
-patchedDependencies:
-  '@better-auth/oauth-provider@1.7.3': patches/@better-auth__oauth-provider@1.7.3.patch
+update:
+  ignoreDeps:
+    - typescript
+permissions:
+  "@sveltejs/vite-devtools-svelte":
+    skills: [vite-devtools-svelte-perf-audit, vite-devtools-svelte-perf-fix]
+  "@tanstack/svelte-table":
+    skills: true
+minimumReleaseAgeExclude:
+  - node@26.15.1

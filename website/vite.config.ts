@@ -1,18 +1,22 @@
-import path from "path";
+import { fileURLToPath } from "node:url";
 import adapter from "@sveltejs/adapter-node";
 import { enhancedImages } from "@sveltejs/enhanced-img";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { svelteDevtools } from "@sveltejs/vite-devtools-svelte";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 
-export default defineConfig({
+const root = fileURLToPath(new URL(".", import.meta.url));
+
+export default defineConfig(({ command }) => ({
   server: {
     fs: {
-      allow: [searchForWorkspaceRoot(process.cwd()), path.resolve("..")]
+      allow: [searchForWorkspaceRoot(process.cwd()), `${root}/..`]
     }
   },
   plugins: [
+    svelteDevtools(),
     enhancedImages(),
     tailwindcss(),
     sveltekit({
@@ -27,9 +31,6 @@ export default defineConfig({
         runes: true
       },
 
-      experimental: {
-        remoteFunctions: true
-      },
       adapter: adapter({
         precompress: true
       }),
@@ -56,45 +57,31 @@ export default defineConfig({
         }
       },
 
-      alias: {
-        $ui: "./src/lib/components/ui",
-        $components: "./src/lib/components",
-        $stores: "./src/lib/stores",
-        $lib: "./src/lib",
-        $params: "./src/params",
-        $content: "./src/content",
-        $css: "./src/routes/layout.css",
-        $api: "./src/api",
-        $src: "./src",
-        "$utils.js": "./src/lib/utils.ts",
-        $hooks: "./src/lib/hooks",
-        $actions: "./src/lib/actions",
-        $utils: "./src/lib/utils.ts"
+      version: {
+        // in ms
+        pollInterval: 1000 * 60 // 1 minute
       },
 
-      typescript: {
-        config: (config) => ({
-          ...config,
-          include: [...config.include, "./drizzle.config.ts"]
-        })
-      },
-
-      vitePlugin: {
-        experimental: {
-          sendWarningsToBrowser: process.env.NODE_ENV === "development"
-        },
-        inspector: process.env.NODE_ENV === "development"
+      experimental: {
+        remoteFunctions: true,
+        sendWarningsToBrowser: command === "serve"
       }
     })
   ],
   resolve: {
     alias: {
-      $ui: path.resolve("./src/lib/components/ui"),
-      $components: path.resolve("./src/lib/components"),
-      $stores: path.resolve("./src/lib/stores"),
-      $db: path.resolve("./src/lib/server/db"),
-      $lib: path.resolve("./src/lib"),
-      $params: path.resolve("./src/params")
+      // Mirrors the `#lib` import map in package.json, but lets Vite resolve imports without file extensions.
+      "#lib": `${root}/src/lib`,
+      "#db": `${root}/src/lib/server/db`,
+      "#routes": `${root}/src/routes`,
+      "#params": `${root}/src/params.ts`,
+      $api: `${root}/src/api`,
+      $src: `${root}/src`,
+      $ui: `${root}/src/lib/components/ui`,
+      $utils: `${root}/src/lib/utils.ts`,
+      "$utils.js": `${root}/src/lib/utils.ts`,
+      $hooks: `${root}/src/lib/hooks`,
+      $components: `${root}/src/lib/components`
     },
     external: ["better-auth"]
   },
@@ -106,5 +93,6 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ["@node-rs/argon2"]
-  }
-});
+  },
+  devtools: { apply: "serve", clientAuth: true }
+}));

@@ -1,24 +1,24 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import * as Card from "$lib/components/ui/card";
-  import * as Item from "$lib/components/ui/item";
-  import { Separator } from "$lib/components/ui/separator";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CodeXmlIcon from "@lucide/svelte/icons/code-xml";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Key from "@lucide/svelte/icons/key";
+  import * as Card from "#lib/components/ui/card";
+  import * as Item from "#lib/components/ui/item";
+  import { Separator } from "#lib/components/ui/separator";
 
   const quickLinks = [
     {
       title: "Apps",
       description: "Register and manage your applications.",
-      href: resolve("/dashboard/developer/apps"),
+      href: resolve("dashboard/developer/apps"),
       icon: CodeXmlIcon
     },
     {
       title: "API Keys",
       description: "Create and manage your API keys.",
-      href: resolve("/dashboard/developer/keys"),
+      href: resolve("dashboard/developer/keys"),
       icon: Key
     },
     {
@@ -42,8 +42,9 @@
   <Card.Root class="w-full bg-background">
     <Card.Header>
       <Card.Title>Developer Dashboard</Card.Title>
-      <Card.Description
-        >Welcome to the Developer Dashboard! Here are some quick links to get you started.</Card.Description>
+      <Card.Description>
+        Welcome to the Developer Dashboard! Here are some quick links to get you started.
+      </Card.Description>
     </Card.Header>
 
     <Separator />

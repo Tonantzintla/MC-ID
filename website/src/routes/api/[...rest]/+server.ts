@@ -1,7 +1,6 @@
 import { router } from "$api/router";
 import { ApiErrorSchema, MinecraftUsernameSchema, MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
-import { dev } from "$app/environment";
-import { auth } from "$lib/server/auth";
+import { dev } from "$app/env";
 import { SmartCoercionPlugin } from "@orpc/json-schema";
 import type { OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
@@ -10,6 +9,7 @@ import { onError } from "@orpc/server";
 import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import type { RequestHandler } from "@sveltejs/kit";
+import { auth } from "#lib/server/auth";
 
 const servers = [
   {
@@ -73,7 +73,7 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
   <p>The typical flow for using the MC-ID API is as follows:</p>
   <ol>
     <li><strong>Request Code</strong>: Your app requests a verification code for a specific Minecraft player UUID</li>
-    <li><strong>Player Joins</strong>: The player joins the Minecraft server and gets kicked with the code displayed as the kick message</li>
+    <li><strong>Player Joins</strong>: The player joins the Minecraft server and gets kicked with a code for each app, listed under the name of that app's API key</li>
     <li><strong>Player Input</strong>: The player provides the code to your application</li>
     <li><strong>Verify Code</strong>: Your app verifies the code to confirm the player's identity</li>
   </ol>
@@ -81,18 +81,19 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
 
 <details>
   <summary>Error Handling</summary>
-  <p>All endpoints return standardized error responses with proper HTTP status codes. Error responses include:</p>
+  <p>Errors use the HTTP status code and a JSON body with these fields:</p>
   <ul>
-    <li><code>error</code>: Error category (e.g., "Bad Request", "Unauthorized")</li>
+    <li><code>defined</code>: <code>true</code> when the error is one of the documented errors for the endpoint</li>
+    <li><code>code</code>: Machine-readable error code (e.g., "UNAUTHORIZED", "FORBIDDEN", "TOO_MANY_REQUESTS")</li>
+    <li><code>status</code>: HTTP status code</li>
     <li><code>message</code>: Human-readable error message</li>
-    <li><code>statusCode</code>: HTTP status code</li>
-    <li><code>timestamp</code>: ISO 8601 timestamp when the error occurred</li>
+    <li><code>data</code>: Optional extra context, such as <code>reason</code></li>
   </ul>
 </details>
 
 <details>
   <summary>Rate Limiting</summary>
-  <p>The API implements rate limiting to prevent abuse. If you exceed the limits, you'll receive a 429 status code.</p>
+  <p>API keys can be rate limited. When a key exceeds its limit, the API returns 429 with code <code>TOO_MANY_REQUESTS</code> and <code>data.tryAgainIn</code>, the milliseconds until the key can be used again.</p>
 </details>
 `,
           version: "1",
@@ -150,7 +151,10 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
           { content: await auth.api.generateOpenAPISchema(), title: "Better-Auth API", slug: "better-auth-api" }
         ],
         pageTitle: "API Documentation",
-        theme: "saturn",
+        theme: "deepSpace",
+        expandAllModelSections: true,
+        defaultOpenAllTags: true,
+        showOperationId: true,
         metaData: {
           title: "Documentation | MC-ID API",
           description: "Documentation for the MC-ID API",

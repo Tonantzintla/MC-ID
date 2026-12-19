@@ -1,8 +1,8 @@
 // @ts-check
-import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import starlightLinksValidator from "starlight-links-validator";
 
 // https://astro.build/config
 export default defineConfig({
@@ -19,26 +19,24 @@ export default defineConfig({
       sidebar: [
         {
           label: "Getting Started",
-          items: [{ label: "Introduction", slug: "getting-started/introduction" }]
+          items: [
+            "getting-started/introduction",
+            "getting-started/register-an-app",
+            { label: "Comparison", link: "https://mc-id.com/compare", attrs: { target: "_blank" } }
+          ]
         },
         {
           label: "Guides",
           items: [
             { label: "Vanilla JS", slug: "guides/vanilla-js" },
-            { label: "Better-Auth", slug: "guides/better-auth" }
+            { label: "Better Auth", slug: "guides/better-auth" }
           ]
-        },
-        {
-          label: "Advanced",
-          items: [
-            { label: "Headless Flow", slug: "advanced/headless-flow", badge: { text: "Discouraged", variant: "caution" } },
-            { label: "Manual OIDC", slug: "advanced/manual-oidc" }
-          ],
-          collapsed: true
         },
         {
           label: "Reference",
           items: [
+            "reference/scopes-and-claims",
+            "reference/troubleshooting",
             {
               label: "Headless API",
               link: "https://mc-id.com/api#mc-id-api",
@@ -49,6 +47,17 @@ export default defineConfig({
               link: "https://mc-id.com/api#better-auth-api/tag/oidc",
               attrs: { target: "_blank" }
             }
+          ]
+        },
+        {
+          label: "Advanced",
+          items: [
+            {
+              label: "Headless Flow",
+              slug: "advanced/headless-flow",
+              badge: { text: "Discouraged", variant: "caution" }
+            },
+            { label: "Manual OIDC", slug: "advanced/manual-oidc" }
           ],
           collapsed: true
         }
@@ -57,9 +66,8 @@ export default defineConfig({
         baseUrl: "https://github.com/Tonantzintla/MC-ID/edit/main/docs/"
       },
       customCss: ["./src/styles/global.css"],
-      plugins: []
-    }),
-    sitemap()
+      plugins: [starlightLinksValidator()]
+    })
   ],
   vite: {
     plugins: [tailwindcss()]

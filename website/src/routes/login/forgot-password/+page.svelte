@@ -7,7 +7,7 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { toast } from "svelte-sonner";
   import { superForm } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
   import type { PageServerData } from "./$types";
   import { forgotPasswordSchema } from "./schema";
 
@@ -76,7 +76,7 @@
         </Form.Control>
       </Form.Field>
 
-      <Form.Button disabled={!isTainted($tainted) || $submitting} class="transition-all duration-300">
+      <Form.Button disabled={!isTainted($tainted) || $submitting}>
         {#if !$submitting}
           Send Reset Link
         {:else}
@@ -90,9 +90,10 @@
       <span class="opacity-50"> Remembered your password? </span>
       <Button
         variant="link"
-        href={resolve("/login")}
-        class={`inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100 ${$submitting ? "pointer-events-none cursor-default" : ""}`}
-        >Log in</Button>
+        href={resolve("login")}
+        class={`inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100 ${$submitting ? "pointer-events-none cursor-default" : ""}`}>
+        Log in
+      </Button>
     </p>
   </Card.Footer>
 </Card.Root>

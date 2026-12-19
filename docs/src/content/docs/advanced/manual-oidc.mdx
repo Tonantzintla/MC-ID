@@ -1,123 +1,163 @@
 ---
-title: Manual OIDC Configuration
-description: Reference for manually configuring OIDC clients with MC-ID.
+title: Manual OIDC
+description: Implement the MC-ID authorization code flow by hand or configure a generic OIDC client.
 ---
 
-import { Aside, Code } from "@astrojs/starlight/components";
+import { Aside, Code, LinkButton } from "@astrojs/starlight/components";
 
-This guide provides the technical details needed to configure a generic OIDC client or to implement the flow manually.
+Use this page when you configure a generic OIDC client or implement the standard (OIDC) flow yourself. Most libraries only need the issuer `https://mc-id.com` or the discovery URL `https://mc-id.com/.well-known/openid-configuration`. Endpoint URLs, scopes and claims are listed in [Scopes, claims and endpoints](/reference/scopes-and-claims/).
 
-## OAuth 2.1 Compliance
+<LinkButton href="/reference/scopes-and-claims/#endpoints" variant="secondary" icon="right-arrow">
+  Endpoint reference
+</LinkButton>
 
-MC-ID implements **OAuth 2.1** with OpenID Connect. This means:
+## Requirements
 
-- **PKCE is mandatory** - You must include `code_challenge` and `code_challenge_method=S256` in authorization requests
-- **Only `response_type=code`** - The implicit flow is not supported
-- **State parameter required** - For CSRF protection
+MC-ID follows OAuth 2.1 with OpenID Connect:
 
-<Aside type="caution">Authorization requests without PKCE will be rejected. See the [Vanilla JS guide](/guides/vanilla-js) for a complete implementation example.</Aside>
+- **PKCE is required.** Send `code_challenge` with `code_challenge_method=S256`. `plain` is not accepted.
+- **Authorization code flow only.** `response_type` must be `code`, and the response comes back in the query string. The implicit and hybrid flows are not supported.
+- **ID tokens are signed with EdDSA** (Ed25519). Your JWT library must support EdDSA; see [Troubleshooting](/reference/troubleshooting/#eddsa-is-not-supported).
 
-## Discovery Endpoints
+<Aside type="caution">
+  Authorization requests without PKCE are rejected. The [Vanilla JS guide](/guides/vanilla-js/) has a complete
+  implementation.
+</Aside>
 
-MC-ID provides standard discovery endpoints for automatic client configuration:
+## Authorization request
 
-| Endpoint                       | Path                                      | Description                                                                        |
-| :----------------------------- | :---------------------------------------- | :--------------------------------------------------------------------------------- |
-| **OpenID Configuration**       | `/.well-known/openid-configuration`       | Standard OIDC discovery document.                                                  |
-| **OAuth Authorization Server** | `/.well-known/oauth-authorization-server` | OAuth 2.0 AS metadata ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)). |
+Redirect the user to `https://mc-id.com/api/auth/oauth2/authorize` with these query parameters:
 
-Most OIDC libraries can auto-configure using just the issuer URL (`https://mc-id.com`).
+| Parameter               | Required    | Description                                                                                                                                                                 |
+| :---------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client_id`             | Yes         | Your app's client ID.                                                                                                                                                       |
+| `redirect_uri`          | Yes         | Must exactly match a redirect URI registered on the app.                                                                                                                    |
+| `response_type`         | Yes         | Must be `code`.                                                                                                                                                             |
+| `scope`                 | Yes         | Space-separated scopes. Include `openid`. Every scope must be enabled on the app. See [scopes](/reference/scopes-and-claims/#scopes).                                       |
+| `code_challenge`        | Yes         | Base64url-encoded SHA-256 hash of the code verifier.                                                                                                                        |
+| `code_challenge_method` | Yes         | Must be `S256`.                                                                                                                                                             |
+| `state`                 | Recommended | Random value for CSRF protection. MC-ID returns it unchanged but does not require it. Your client must generate it, store it, and reject callbacks where it does not match. |
+| `nonce`                 | Recommended | Random value that MC-ID copies into the ID token. Store it and compare it with the `nonce` claim to stop ID token replay.                                                   |
+| `prompt`                | No          | `login`, `consent`, `create`, `select_account` or `none`.                                                                                                                   |
 
-## Endpoints
+## Callback
 
-If you are self-hosting MC-ID or configuring a client manually, use the following endpoints. Replace `https://mc-id.com` with your instance URL if self-hosting.
+MC-ID redirects back to your `redirect_uri` with `code`, `state` and `iss`. Before you exchange the code:
 
-| Endpoint          | Path                         | Description                         |
-| :---------------- | :--------------------------- | :---------------------------------- |
-| **Issuer**        | `https://mc-id.com`          | The OIDC Issuer URL.                |
-| **Authorization** | `/api/auth/oauth2/authorize` | URL to redirect users to for login. |
-| **Token**         | `/api/auth/oauth2/token`     | URL to exchange code for tokens.    |
-| **Userinfo**      | `/api/auth/oauth2/userinfo`  | URL to fetch user claims.           |
-| **JWKS**          | `/api/auth/jwks`      | URL to fetch public signing keys.   |
+1. Check that `state` matches the value you stored.
+2. Check that `iss` is exactly `https://mc-id.com`. This protects clients that talk to more than one provider from mix-up attacks.
 
-## Scopes
+On failure the callback carries `error` and `error_description` instead of `code`.
 
-MC-ID supports the following scopes:
+## Token request
 
-| Scope            | Required | Description                                                         |
-| :--------------- | :------- | :------------------------------------------------------------------ |
-| `openid`         | Yes      | Required for OIDC. Returns the `sub` claim.                         |
-| `profile`        | No      | Access to MC-ID account details (`name`, `accounts`).               |
-| `email`          | No       | Access to email address (`email`, `email_verified`).                |
-| `connections`    | No       | Access to linked accounts, e.g. Minecraft, Discord (`connections`). |
-| `offline_access` | No       | Enables refresh tokens for long-lived sessions.                     |
+Exchange the code with a `POST` to `https://mc-id.com/api/auth/oauth2/token`, form-encoded:
 
-<Aside type="tip">Request `openid` explicitly for ID tokens. Refresh tokens require the app to allow the `refresh_token` grant and the authorization request to include `offline_access`.</Aside>
+| Parameter       | Description                                           |
+| :-------------- | :---------------------------------------------------- |
+| `grant_type`    | `authorization_code`.                                 |
+| `code`          | The code from the callback.                           |
+| `redirect_uri`  | The same value you sent in the authorization request. |
+| `code_verifier` | The random string you hashed into `code_challenge`.   |
 
-## Authorization Request Parameters
+How you authenticate depends on the token endpoint authentication method registered on the app. Send credentials only the way the app is registered; any other way fails with `invalid_client`.
 
-When redirecting users to the authorization endpoint, include these parameters:
+### `client_secret_basic` (default)
 
-| Parameter               | Description                                             |
-| :---------------------- | :------------------------------------------------------ |
-| `client_id`             | Your application's Client ID.                           |
-| `redirect_uri`          | Must exactly match a registered redirect URI.           |
-| `response_type`         | Must be `code`.                                         |
-| `scope`                 | Space-separated list of scopes (must include `openid`). |
-| `state`                 | Random string for CSRF protection.                      |
-| `code_challenge`        | Base64url-encoded SHA-256 hash of the code verifier.    |
-| `code_challenge_method` | Must be `S256` (case-sensitive).                        |
-
-## Token Request Parameters
-
-This example sends credentials in the request body. Register the app with `client_secret_post`. If the app uses `client_secret_basic`, send credentials with HTTP Basic authentication instead and omit `client_secret` from the body.
-
-
-When exchanging the authorization code for tokens:
-
-| Parameter       | Description                                                     |
-| :-------------- | :-------------------------------------------------------------- |
-| `grant_type`    | Must be `authorization_code`.                                   |
-| `code`          | The authorization code from the callback.                       |
-| `redirect_uri`  | Must match the authorization request.                           |
-| `client_id`     | Your application's Client ID.                                   |
-| `client_secret` | Your application's Client Secret.                               |
-| `code_verifier` | The original random string used to generate the code challenge. |
-
-## User Info Response
-
-The Userinfo endpoint returns claims based on the scopes you requested.
+New apps use this method. Send the client ID and client secret in an HTTP Basic `Authorization` header and leave both out of the body.
 
 <Code
-  code={`
-  {
-    "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
-    "email": "user@example.com",
-    "name": "Notch",
-    "email_verified": true,
-    "accounts": [
-      {
-        "uuid": "069a79f444e94726a5befca90e38aaf5",
-        "primary": true,
-        "username": "Notch"
-      }
-    ],
-    "connections": [
-      {
-        "providerId": "discord",
-        "accountId": "123456789012345678"
-      }
-    ]
-  }
-`}
+  code={`curl -X POST https://mc-id.com/api/auth/oauth2/token \\
+  -u "YOUR_CLIENT_ID:YOUR_CLIENT_SECRET" \\
+  -d grant_type=authorization_code \\
+  -d code=AUTHORIZATION_CODE \\
+  -d redirect_uri=https://example.com/callback \\
+  -d code_verifier=CODE_VERIFIER`}
+  lang="bash"
+  mark={["YOUR_CLIENT_ID:YOUR_CLIENT_SECRET"]}
+/>
+
+### `client_secret_post`
+
+Send `client_id` and `client_secret` as form parameters in the body, with no `Authorization` header.
+
+### `none` (public client)
+
+For apps that cannot keep a secret, such as single-page or native apps. Send `client_id` in the body and no secret. The PKCE `code_verifier` proves the request comes from the client that started the flow.
+
+### `private_key_jwt`
+
+Register a public JWKS (or JWKS URL) on the app and sign an assertion with the matching private key. Send `client_id`, plus:
+
+| Parameter               | Value                                                                                                                                                                                                                           |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client_assertion_type` | `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`                                                                                                                                                                        |
+| `client_assertion`      | A JWT with `iss` and `sub` set to your client ID, `aud` set to the token endpoint URL, a short `exp` and a unique `jti`. Supported algorithms are listed under `token_endpoint_auth_signing_alg_values_supported` in discovery. |
+
+## Token response
+
+<Code
+  code={`{
+  "access_token": "...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "expires_at": 1767225600,
+  "scope": "openid profile",
+  "id_token": "eyJhbGciOiJFZERTQSIs..."
+}`}
   lang="json"
 />
 
-### Claims by Scope
+Validate the ID token before you trust it: verify the EdDSA signature against the [JWKS](/reference/scopes-and-claims/#signing-and-jwks), and check that `iss` is `https://mc-id.com`, `aud` is your client ID, `exp` has not passed and `nonce` matches the value you sent.
 
-| Scope         | Claims Returned           |
-| :------------ | :------------------------ |
-| `openid`      | `sub`                     |
-| `profile`     | `name`, `accounts`        |
-| `email`       | `email`, `email_verified` |
-| `connections` | `connections`             |
+The ID token identifies the user (`sub`) and the sign-in (`auth_time`, `nonce`). It does not contain profile, email or Minecraft data.
+
+## UserInfo endpoint
+
+Scope claims such as `name`, `email` and `accounts` come only from the UserInfo endpoint. Call it with the access token. The token must include the `openid` scope.
+
+<Code
+  code={`curl https://mc-id.com/api/auth/oauth2/userinfo \\
+  -H "Authorization: Bearer ACCESS_TOKEN"`}
+  lang="bash"
+/>
+
+<Code
+  code={`{
+  "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
+  "name": "Notch",
+  "email": "user@example.com",
+  "email_verified": true,
+  "accounts": [
+    {
+      "uuid": "069a79f444e94726a5befca90e38aaf5",
+      "username": "Notch",
+      "primary": true
+    }
+  ],
+  "connections": [
+    {
+      "providerId": "discord",
+      "accountId": "123456789012345678"
+    }
+  ]
+}`}
+  lang="json"
+  title="openid profile email connections"
+/>
+
+Which claims each scope returns is listed under [claims](/reference/scopes-and-claims/#claims).
+
+## Refresh tokens
+
+To get a refresh token, the app must have the refresh token grant enabled and the authorization request must include the `offline_access` scope. Exchange it with the same client authentication as the code exchange:
+
+<Code
+  code={`curl -X POST https://mc-id.com/api/auth/oauth2/token \\
+  -u "YOUR_CLIENT_ID:YOUR_CLIENT_SECRET" \\
+  -d grant_type=refresh_token \\
+  -d refresh_token=REFRESH_TOKEN`}
+  lang="bash"
+/>
+
+Each refresh returns a new refresh token and revokes the one you sent. Store the new one; sending the old one again fails with `invalid_grant`.

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import type { NavItem } from "$components/app-sidebar.svelte";
-  import * as Sidebar from "$components/ui/sidebar/index.js";
+  import * as Sidebar from "$components/ui/sidebar";
   import * as Collapsible from "$ui/collapsible";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { cubicOut } from "svelte/easing";

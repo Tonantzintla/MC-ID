@@ -1,9 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { authClient } from "$lib/auth-client";
-  import { createBotttsNeutralAvatar } from "$lib/avatar";
-  import * as Alert from "$lib/components/ui/alert";
-  import type { MCIDOAuthClient } from "$lib/types/oauth";
   import * as Avatar from "$ui/avatar";
   import { Button } from "$ui/button";
   import * as Card from "$ui/card";
@@ -11,6 +7,10 @@
   import * as Password from "$ui/extras/password";
   import { Label } from "$ui/label";
   import AlertCircle from "@lucide/svelte/icons/alert-circle";
+  import { authClient } from "#lib/auth-client";
+  import { createBotttsNeutralAvatar } from "#lib/avatar";
+  import * as Alert from "#lib/components/ui/alert";
+  import type { MCIDOAuthClient } from "#lib/types/oauth";
   import type { PageProps } from "./$types";
   import AppForm from "./app-form.svelte";
   import { AppFormVariant } from "./types.d";
@@ -28,65 +28,72 @@
     <Alert.Root>
       <AlertCircle class="h-4 w-4" />
       <Alert.Title>Email Verification Required</Alert.Title>
-      <Alert.Description
-        >You must verify your email address before you can create OAuth applications. Please check your inbox for a
-        verification email.</Alert.Description>
+      <Alert.Description>
+        You must verify your email address before you can create OAuth applications. Please check your inbox for a
+        verification email.
+      </Alert.Description>
     </Alert.Root>
   {/if}
-  <Card.Root
-    class="w-full bg-background data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[disabled=true]:select-none"
+  <div
+    class="w-full data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[disabled=true]:select-none"
     data-disabled={!emailVerified}>
-    <Card.Header>
-      <Card.Title>Apps</Card.Title>
-      <Card.Description>Manage your apps</Card.Description>
-    </Card.Header>
+    <Card.Root class="w-full bg-background">
+      <Card.Header>
+        <Card.Title>Apps</Card.Title>
+        <Card.Description>Manage your apps</Card.Description>
+      </Card.Header>
 
-    <Card.Content>
-      {#if createdApp}
-        <div class="flex flex-col gap-4" role="status">
-          <Alert.Root>
-            <Alert.Title>App created</Alert.Title>
-            <Alert.Description>
-              {#if createdApp.client_secret}
-                Copy your secret now and store it securely. It will not be shown again after you leave this page.
-              {:else}
-                This authentication method does not use a client secret.
-              {/if}
-            </Alert.Description>
-          </Alert.Root>
-          <div class="flex flex-col gap-2">
-            <Label for="created-client-id">Client ID</Label>
-            <CopyButton
-              id="created-client-id"
-              text={createdApp.client_id}
-              variant="outline"
-              class="w-full justify-start">
-              <span class="truncate">{createdApp.client_id}</span>
-            </CopyButton>
-          </div>
-          {#if createdApp.client_secret}
+      <Card.Content>
+        {#if createdApp}
+          <div class="flex flex-col gap-4" role="status">
+            <Alert.Root>
+              <Alert.Title>App created</Alert.Title>
+              <Alert.Description>
+                {#if createdApp.client_secret}
+                  Copy your secret now and store it securely. It will not be shown again after you leave this page.
+                {:else}
+                  This authentication method does not use a client secret.
+                {/if}
+              </Alert.Description>
+            </Alert.Root>
             <div class="flex flex-col gap-2">
-              <Label for="created-client-secret">Client secret</Label>
-              <Password.Root>
-                <Password.Input id="created-client-secret" value={createdApp.client_secret} readonly autocomplete="off">
-                  <Password.Copy />
-                  <Password.ToggleVisibility />
-                </Password.Input>
-              </Password.Root>
+              <Label for="created-client-id">Client ID</Label>
+              <CopyButton
+                id="created-client-id"
+                text={createdApp.client_id}
+                variant="outline"
+                class="w-full justify-start">
+                <span class="truncate">{createdApp.client_id}</span>
+              </CopyButton>
             </div>
-          {/if}
-          <Button href="apps/{createdApp.client_id}">Configure app and view integration details</Button>
-        </div>
-      {:else}
-        <AppForm variant={AppFormVariant.CREATE} {data} />
-      {/if}
-    </Card.Content>
-    <div class="grid grid-cols-1 gap-4 px-6 py-6 @lg:grid-cols-2">
-      {#each apps as app (app.client_id)}
-        {@render appCard(app)}
-      {/each}
-    </div>
-  </Card.Root>
+            {#if createdApp.client_secret}
+              <div class="flex flex-col gap-2">
+                <Label for="created-client-secret">Client secret</Label>
+                <Password.Root>
+                  <Password.Input
+                    id="created-client-secret"
+                    value={createdApp.client_secret}
+                    readonly
+                    autocomplete="off">
+                    <Password.Copy />
+                    <Password.ToggleVisibility />
+                  </Password.Input>
+                </Password.Root>
+              </div>
+            {/if}
+            <Button href="apps/{createdApp.client_id}">Configure app and view integration details</Button>
+          </div>
+        {:else}
+          <AppForm variant={AppFormVariant.CREATE} {data} />
+        {/if}
+      </Card.Content>
+      <div class="grid grid-cols-1 gap-4 px-6 py-6 @lg:grid-cols-2">
+        {#each apps as app (app.client_id)}
+          {@render appCard(app)}
+        {/each}
+      </div>
+    </Card.Root>
+  </div>
 </div>
 
 {#snippet appCard(app: MCIDOAuthClient)}
@@ -108,12 +115,12 @@
           </Avatar.Root>
         </div>
       {/if}
-      <Card.Header class="my-0 items-center justify-center px-6 py-0 text-center">
-        <Card.Title class="text-lg">{app.client_name}</Card.Title>
+      <Card.Header class="my-0 items-center justify-center text-center">
+        <Card.Title><span class="block text-lg">{app.client_name}</span></Card.Title>
       </Card.Header>
 
-      <Card.Description class="w-full truncate px-6 text-center">
-        {app.description || "No description provided."}
+      <Card.Description class="w-full text-center">
+        <span class="block truncate px-6">{app.description || "No description provided."}</span>
       </Card.Description>
     </Card.Root>
   </Button>

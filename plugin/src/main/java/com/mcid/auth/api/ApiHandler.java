@@ -58,9 +58,19 @@ public class ApiHandler {
         if (statusCode == 200) {
             try {
                 PlayerCodeResponse data = objectMapper.readValue(responseBody, PlayerCodeResponse.class);
-                String code = data.getCode();
-                if (code == null || !code.matches("\\d{6}")) {
-                    throw new PluginApiResponseException("API returned an invalid verification code.");
+                if (data.getCodes() == null || data.getCodes().isEmpty()) {
+                    throw new PluginApiResponseException("API returned no verification codes.");
+                }
+                for (PlayerCodeResponse.AppCode appCode : data.getCodes()) {
+                    String code = appCode == null ? null : appCode.getCode();
+                    String app = appCode == null ? null : appCode.getApp();
+                    if (code == null || !code.matches("\\d{6}")) {
+                        throw new PluginApiResponseException("API returned an invalid verification code.");
+                    }
+                    // The player decides where a code belongs from this name: refuse anything that isn't a plain short label.
+                    if (app == null || !app.matches("[A-Za-z0-9 ._'()-]{1,40}")) {
+                        throw new PluginApiResponseException("API returned an invalid app name.");
+                    }
                 }
                 return data;
             } catch (JacksonException e) {

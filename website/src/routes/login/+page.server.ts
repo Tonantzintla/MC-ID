@@ -1,9 +1,9 @@
-import { getOAuthQuery } from "$lib/oauth-query";
-import { auth } from "$lib/server/auth";
 import { fail, redirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { getOAuthQuery } from "#lib/oauth-query";
+import { auth } from "#lib/server/auth";
 import type { Actions, PageServerLoad } from "./$types";
 import { loginFormSchema, signupFormSchema } from "./schema";
 
@@ -51,7 +51,8 @@ export const actions: Actions = {
       return fail(500, { form, error: "Internal server error during login" });
     }
 
-    redirect(303, destination);
+    // better-auth may return the OAuth client's (already validated) redirect URI.
+    redirect(303, destination, { external: true });
   },
 
   signup: async (event) => {
@@ -91,6 +92,7 @@ export const actions: Actions = {
     }
 
     // dashboard redirect
-    redirect(303, destination);
+    // better-auth may return the OAuth client's (already validated) redirect URI.
+    redirect(303, destination, { external: true });
   }
 };

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Permissions } from "$api/utils";
 import { logger } from "$api/utils";
-import { type Auth } from "$lib/server/auth";
 import { os } from "@orpc/server";
 import { z } from "zod";
+import { type Auth } from "#lib/server/auth";
 
 const fingerprintApiKey = (apiKey: string) => createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
 
@@ -25,6 +25,15 @@ export const authBase = os.errors({
       .object({
         reason: z.string().optional(),
         requiredPermissions: z.record(z.string(), z.array(z.string())).optional()
+      })
+      .optional()
+  },
+  TOO_MANY_REQUESTS: {
+    status: 429,
+    message: "API key rate limit exceeded",
+    data: z
+      .object({
+        tryAgainIn: z.number().optional().describe("Milliseconds until the key can be used again")
       })
       .optional()
   }
@@ -52,44 +61,25 @@ export const authMiddleware = (requiredPermissions?: Permissions) =>
       }
     });
 
-    if (!key) {
+    // verifyApiKey never returns null: failures come back as valid:false with an error code
+    if (!key.valid || !key.key) {
       logger.authAttempt(false, undefined, {
         apiKeyFingerprint: fingerprintApiKey(apiKey),
-        reason: "Invalid API key"
+        reason: key.error?.code ?? "Invalid API key"
       });
-      throw errors.UNAUTHORIZED({
-        message: "The provided API key is invalid",
-        data: { reason: "API key not found or invalid format" }
-      });
-    }
 
-    if (!key.valid) {
-      logger.authAttempt(false, key.key?.id, {
-        apiKeyFingerprint: key.key ? undefined : fingerprintApiKey(apiKey),
-        reason: "Revoked API key"
-      });
+      if (key.error?.code === "RATE_LIMITED") {
+        // details is spread from the plugin's APIError body but missing from its return type
+        const { tryAgainIn } = (key.error as { details?: { tryAgainIn?: number } }).details ?? {};
+        throw errors.TOO_MANY_REQUESTS({ data: { tryAgainIn } });
+      }
+
       throw errors.FORBIDDEN({
         message: "This API key is not valid or doesn't have the required permissions",
         data: {
-          reason: "API key revoked or insufficient permissions",
+          reason: "API key invalid, revoked or missing the required permissions",
           requiredPermissions
         }
-      });
-    }
-
-    if (key.error) {
-      const errorMessage = typeof key.error.message === "string" ? key.error.message : key.error.message?.message;
-
-      throw errors.FORBIDDEN({
-        message: errorMessage || "Something went wrong during API key validation",
-        data: { reason: errorMessage }
-      });
-    }
-
-    if (!key.key || key.key === null) {
-      throw errors.UNAUTHORIZED({
-        message: "The provided API key is invalid",
-        data: { reason: "API key verification returned null" }
       });
     }
 

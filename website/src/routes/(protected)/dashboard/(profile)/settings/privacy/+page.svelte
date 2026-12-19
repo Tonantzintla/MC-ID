@@ -1,10 +1,5 @@
 <script lang="ts">
   import OauthAppAvatar from "$components/oauth-app-avatar.svelte";
-  import { Scope, scopes } from "$lib/scopes";
-  import { reportReasonEnum } from "$lib/shared/db/schema/reports";
-  import type { MCIDOAuthClient } from "$lib/types/oauth";
-  import { safeExternalUrl } from "$lib/url";
-  import { cn } from "$lib/utils";
   import * as AlertDialog from "$ui/alert-dialog";
   import { Button } from "$ui/button";
   import * as Card from "$ui/card";
@@ -20,7 +15,7 @@
   import { Textarea } from "$ui/textarea";
   import type { OAuthConsent } from "@better-auth/oauth-provider";
   import { tz } from "@date-fns/tz";
-  import type { Icon as IconType } from "@lucide/svelte";
+  import type { LucideIcon } from "@lucide/svelte";
   import BookText from "@lucide/svelte/icons/book-text";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -35,6 +30,11 @@
   import { toast } from "svelte-sonner";
   import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
+  import { Scope, scopes } from "#lib/scopes";
+  import { reportReasonEnum } from "#lib/shared/db/schema/reports";
+  import type { MCIDOAuthClient } from "#lib/types/oauth";
+  import { safeExternalUrl } from "#lib/url";
+  import { cn } from "#lib/utils";
   import { deleteConsent, getConsentedApps } from "./consented-apps.remote";
   import { submitReport } from "./report.remote";
 
@@ -165,8 +165,9 @@
                           <DropdownMenu.Group>
                             <DropdownMenu.GroupHeading>{authorization.publicApp.client_name}</DropdownMenu.GroupHeading>
                             <DropdownMenu.Separator />
-                            <DropdownMenu.Item onclick={() => (selectedAppForInfo = authorization.publicApp)}
-                              >View Details</DropdownMenu.Item>
+                            <DropdownMenu.Item onclick={() => (selectedAppForInfo = authorization.publicApp)}>
+                              View Details
+                            </DropdownMenu.Item>
                             <DropdownMenu.Separator />
                             <DropdownMenu.Item
                               onclick={() => {
@@ -175,14 +176,18 @@
                                   consent: authorization.consent as OAuthConsent<Scope[]>
                                 };
                               }}
-                              class="text-destructive data-highlighted:text-destructive">Report</DropdownMenu.Item>
+                              class="text-destructive data-highlighted:text-destructive">
+                              Report
+                            </DropdownMenu.Item>
                             <DropdownMenu.Item
                               onclick={() =>
                                 (selectedAppForDeauth = {
                                   app: authorization.publicApp,
                                   consent: authorization.consent as OAuthConsent<Scope[]>
                                 })}
-                              class="text-destructive data-highlighted:text-destructive">Deauthorize</DropdownMenu.Item>
+                              class="text-destructive data-highlighted:text-destructive">
+                              Deauthorize
+                            </DropdownMenu.Item>
                           </DropdownMenu.Group>
                         </DropdownMenu.Content>
                       </DropdownMenu.Root>
@@ -190,38 +195,42 @@
                   </div>
 
                   <Collapsible.Root class="group/permissions w-full">
-                    <Collapsible.Trigger class="w-full rounded-xl border p-4">
-                      <div class="flex w-full items-center justify-between">
-                        Permissions
-                        <ChevronRight
-                          class="inline-block size-5 text-muted-foreground transition-transform duration-150 ease-out group-data-[state=open]/permissions:rotate-90" />
-                      </div>
-                      <Collapsible.Content forceMount>
-                        {#snippet child({ props, open })}
-                          {#if open}
-                            <div
-                              {...props}
-                              transition:slide={{ duration: 150, easing: cubicOut, axis: "y" }}
-                              class="mt-2">
-                              {#each scopes as scope (scope.value)}
-                                {@render scopeItem({
-                                  canAccess: authorization.consent.scopes.includes(scope.value),
-                                  description: scope.consentDescription
-                                })}
-                              {/each}
-                            </div>
-                          {:else}
-                            <div class="mt-2 text-left text-sm text-muted-foreground">
-                              {authorization.consent.scopes.filter((scope) => scopes.find((s) => s.value === scope))
-                                .length} permission{authorization.consent.scopes.filter((scope) =>
-                                scopes.find((s) => s.value === scope)
-                              ).length !== 1
-                                ? "s"
-                                : ""} granted
-                            </div>
-                          {/if}
-                        {/snippet}
-                      </Collapsible.Content>
+                    <Collapsible.Trigger>
+                      {#snippet child({ props })}
+                        <button {...props} class="w-full rounded-xl border p-4">
+                          <div class="flex w-full items-center justify-between">
+                            Permissions
+                            <ChevronRight
+                              class="inline-block size-5 text-muted-foreground transition-transform duration-150 ease-out group-data-[state=open]/permissions:rotate-90" />
+                          </div>
+                          <Collapsible.Content forceMount>
+                            {#snippet child({ props, open })}
+                              {#if open}
+                                <div
+                                  {...props}
+                                  transition:slide={{ duration: 150, easing: cubicOut, axis: "y" }}
+                                  class="mt-2">
+                                  {#each scopes as scope (scope.value)}
+                                    {@render scopeItem({
+                                      canAccess: authorization.consent.scopes.includes(scope.value),
+                                      description: scope.consentDescription
+                                    })}
+                                  {/each}
+                                </div>
+                              {:else}
+                                <div class="mt-2 text-left text-sm text-muted-foreground">
+                                  {authorization.consent.scopes.filter((scope) => scopes.find((s) => s.value === scope))
+                                    .length} permission{authorization.consent.scopes.filter((scope) =>
+                                    scopes.find((s) => s.value === scope)
+                                  ).length !== 1
+                                    ? "s"
+                                    : ""} granted
+                                </div>
+                              {/if}
+                            {/snippet}
+                          </Collapsible.Content>
+                        </button>
+                      {/snippet}
                     </Collapsible.Trigger>
                   </Collapsible.Root>
                 </Item.Root>
@@ -246,7 +255,7 @@
   </Card.Content>
 </Card.Root>
 
-{#snippet empty({ title, description, Icon }: { title: string; description: string; Icon: typeof IconType })}
+{#snippet empty({ title, description, Icon }: { title: string; description: string; Icon: LucideIcon })}
   <Empty.Root>
     <Empty.Header>
       <Empty.Media variant="icon">
@@ -273,7 +282,7 @@
   </Item.Root>
 {/snippet}
 
-{#snippet additionalItem(IconComponent: typeof IconType, children: Snippet)}
+{#snippet additionalItem(IconComponent: LucideIcon, children: Snippet)}
   <Item.Root variant="default" size="sm" class="py-2 opacity-50">
     <Item.Media>
       <IconComponent class="size-5" />
@@ -302,25 +311,29 @@
             class="pointer-events-none mx-auto size-16 rounded-none sm:size-24" />
 
           {#if selectedAppForInfo.description || safeExternalUrl(selectedAppForInfo.client_uri)}
-            <Item.Group class="rounded-lg border">
-              {#if selectedAppForInfo.description}
-                {#snippet description()}<p>{selectedAppForInfo?.description}</p>{/snippet}
-                {@render additionalItem(BookText, description)}
-              {/if}
-              {#if safeExternalUrl(selectedAppForInfo.client_uri)}
-                {#snippet information()}
-                  <p>
-                    For more information about this app, please visit:
-                    <a
-                      href={safeExternalUrl(selectedAppForInfo?.client_uri)}
-                      class="underline"
-                      target="_blank"
-                      rel="noopener noreferrer">{selectedAppForInfo?.client_uri}</a>
-                  </p>
-                {/snippet}
-                {@render additionalItem(Info, information)}
-              {/if}
-            </Item.Group>
+            <div class="rounded-lg border">
+              <Item.Group>
+                {#if selectedAppForInfo.description}
+                  {#snippet description()}<p>{selectedAppForInfo?.description}</p>{/snippet}
+                  {@render additionalItem(BookText, description)}
+                {/if}
+                {#if safeExternalUrl(selectedAppForInfo.client_uri)}
+                  {#snippet information()}
+                    <p>
+                      For more information about this app, please visit:
+                      <a
+                        href={safeExternalUrl(selectedAppForInfo?.client_uri)}
+                        class="underline"
+                        target="_blank"
+                        rel="noopener noreferrer">
+                        {selectedAppForInfo?.client_uri}
+                      </a>
+                    </p>
+                  {/snippet}
+                  {@render additionalItem(Info, information)}
+                {/if}
+              </Item.Group>
+            </div>
           {/if}
 
           {#if selectedAppForInfo}
@@ -334,7 +347,9 @@
                     href={safeExternalUrl(selectedAppForInfo?.policy_uri)}
                     class="underline"
                     target="_blank"
-                    rel="noopener noreferrer">privacy policy</a>
+                    rel="noopener noreferrer">
+                    privacy policy
+                  </a>
                 {:else}privacy policy{/if}
                 and
                 {#if safeExternalUrl(selectedAppForInfo?.tos_uri)}
@@ -342,14 +357,18 @@
                     href={safeExternalUrl(selectedAppForInfo?.tos_uri)}
                     class="underline"
                     target="_blank"
-                    rel="noopener noreferrer">terms of service</a>
+                    rel="noopener noreferrer">
+                    terms of service
+                  </a>
                 {:else}terms of service{/if}
                 apply to this application.
               </p>
             {/snippet}
-            <Item.Group class="rounded-lg border">
-              {@render additionalItem(Scale, policies)}
-            </Item.Group>
+            <div class="rounded-lg border">
+              <Item.Group>
+                {@render additionalItem(Scale, policies)}
+              </Item.Group>
+            </div>
           {/if}
         </div>
       </Dialog.Header>
@@ -372,9 +391,9 @@
     {#if selectedAppForDeauth}
       <AlertDialog.Header>
         <AlertDialog.Title>Deauthorize Application</AlertDialog.Title>
-        <AlertDialog.Description
-          >This action will remove the link between your MC-ID account and {selectedAppForDeauth.app
-            .client_name}</AlertDialog.Description>
+        <AlertDialog.Description>
+          This action will remove the link between your MC-ID account and {selectedAppForDeauth.app.client_name}
+        </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
         <AlertDialog.Cancel disabled={deauthorizing}>Cancel</AlertDialog.Cancel>
@@ -401,11 +420,12 @@
   <Dialog.Content>
     {#if selectedAppForReport}
       <Dialog.Header>
-        <Dialog.Title class="flex items-center gap-2">
+        <Dialog.Title class="flex items-center">
           Report {selectedAppForReport.app.client_name}
         </Dialog.Title>
-        <Dialog.Description
-          >Help us keep MC-ID safe by reporting applications that violate our policies.</Dialog.Description>
+        <Dialog.Description>
+          Help us keep MC-ID safe by reporting applications that violate our policies.
+        </Dialog.Description>
         <Dialog.Description>Reporting an application will also revoke its access to your account.</Dialog.Description>
       </Dialog.Header>
 

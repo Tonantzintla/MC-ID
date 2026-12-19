@@ -1,6 +1,6 @@
 import { Renderer, toPlainText } from "@better-svelte-email/server";
 import { usesend } from "./usesend";
-import appStyles from "$src/routes/layout.css?inline";
+import appStyles from "#routes/layout.css?inline";
 
 interface EmailOptions {
   to: string;
@@ -68,7 +68,7 @@ export class EmailService {
   }
 
   static async sendVerificationEmail(email: string, verifyUrl: string, baseUrl: string) {
-    const { default: VerifyEmail } = await import("$lib/emails/EmailVerify.svelte");
+    const { default: VerifyEmail } = await import("#lib/emails/EmailVerify.svelte");
 
     const rendered = await renderer.render(VerifyEmail, { props: { baseUrl, verifyUrl } });
 
@@ -80,7 +80,7 @@ export class EmailService {
   }
 
   static async sendPasswordResetEmail(email: string, resetUrl: string, baseUrl: string) {
-    const { default: ResetPassword } = await import("$lib/emails/ResetPassword.svelte");
+    const { default: ResetPassword } = await import("#lib/emails/ResetPassword.svelte");
 
     const rendered = await renderer.render(ResetPassword, { props: { baseUrl, resetUrl } });
 

@@ -1,7 +1,7 @@
 import { command, getRequestEvent } from "$app/server";
-import { auth } from "$lib/server/auth";
 import { error } from "@sveltejs/kit";
 import { z } from "zod/v4-mini";
+import { auth } from "#lib/server/auth";
 
 export const resetSecret = command(z.string(), async (client_id) => {
   const { locals, request } = getRequestEvent();

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { cn } from "$lib/utils";
   import { Button, type ButtonProps } from "$ui/button";
   import * as Tooltip from "$ui/tooltip";
   import { tz } from "@date-fns/tz";
   import { format, formatDistanceToNowStrict } from "date-fns";
+  import { cn } from "#lib/utils";
 
   type Props = ButtonProps & {
     date: Date;

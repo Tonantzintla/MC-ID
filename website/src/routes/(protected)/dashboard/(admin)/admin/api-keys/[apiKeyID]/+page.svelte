@@ -20,7 +20,7 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
   import type { PageProps } from "./$types";
   import { deleteKeySchema, updateKeySchema } from "./schema";
 
@@ -115,7 +115,9 @@
               variant="outline"
               href={resolve("/(protected)/dashboard/(admin)/admin/users/[userID]", {
                 userID: apiKey.minecraftAccount.userId
-              })}>Show User</Button>
+              })}>
+              Show User
+            </Button>
           </Item.Description>
         </Item.Content>
       </Item.Root>
@@ -213,12 +215,14 @@
                 <Form.Control>
                   {#snippet children({ props })}
                     <Form.Label for={props.name}>Rate Limit Time Window</Form.Label>
-                    <Form.Description
-                      >Set the time window in ms for the rate limit of this API key. Check <Button
+                    <Form.Description>
+                      Set the time window in ms for the rate limit of this API key. Check <Button
                         href="https://www.better-auth.com/docs/plugins/api-key#update-an-api-key"
                         variant="link"
-                        class="inline h-auto p-0 break-all">the Better Auth documentation</Button> for more information about
-                      rate limits.</Form.Description>
+                        class="inline h-auto p-0 break-all">
+                        the Better Auth documentation
+                      </Button> for more information about rate limits.
+                    </Form.Description>
                     <Input
                       {...props}
                       bind:value={
@@ -250,8 +254,10 @@
                       Set the maximum number of requests allowed within the time window for this API key. Check <Button
                         href="https://www.better-auth.com/docs/plugins/api-key#update-an-api-key"
                         variant="link"
-                        class="inline h-auto p-0 break-all">the Better Auth documentation</Button> for more information about
-                      rate limits.</Form.Description>
+                        class="inline h-auto p-0 break-all">
+                        the Better Auth documentation
+                      </Button> for more information about rate limits.
+                    </Form.Description>
                     <Input
                       {...props}
                       bind:value={
@@ -270,9 +276,7 @@
               </Form.Field>
               <AlertDialog.Footer>
                 <AlertDialog.Cancel type="button">Cancel</AlertDialog.Cancel>
-                <AlertDialog.Action
-                  disabled={!updateKeyIsTainted($updateKeyTainted) || $updateKeySubmitting}
-                  class="transition-all duration-300">
+                <AlertDialog.Action disabled={!updateKeyIsTainted($updateKeyTainted) || $updateKeySubmitting}>
                   {#snippet child({ props })}
                     <Form.Button {...props}>
                       {#if !$updateKeySubmitting}
@@ -321,14 +325,14 @@
               <AlertDialog.Header>
                 <AlertDialog.Title>Are you absolutely sure?</AlertDialog.Title>
                 <AlertDialog.Description>
-                  This action cannot be undone. This will permanently delete the key <span class="font-semibold"
-                    >{apiKey.name}</span
-                  >.
+                  This action cannot be undone. This will permanently delete the key <span class="font-semibold">
+                    {apiKey.name}
+                  </span>.
                 </AlertDialog.Description>
               </AlertDialog.Header>
               <AlertDialog.Footer>
                 <AlertDialog.Cancel type="button">Cancel</AlertDialog.Cancel>
-                <AlertDialog.Action disabled={$deleteKeySubmitting} class="transition-all duration-300">
+                <AlertDialog.Action disabled={$deleteKeySubmitting}>
                   {#snippet child({ props })}
                     <Form.Button {...props}>
                       {#if !$deleteKeySubmitting}
@@ -347,17 +351,19 @@
     </Card.Footer>
   </Card.Root>
 {:else}
-  <Empty.Root class="mx-auto w-full max-w-2xl border">
-    <Empty.Header>
-      <Empty.Media variant="icon">
-        <KeyIcon />
-      </Empty.Media>
-      <Empty.Title>API key not found</Empty.Title>
-      <Empty.Description>The API key you are looking for does not exist.</Empty.Description>
-    </Empty.Header>
-    <Button href={resolve("/dashboard/admin/api-keys")} variant="link" class="text-muted-foreground" size="sm">
-      <CircleArrowLeftIcon class="size-4" />
-      Go back
-    </Button>
-  </Empty.Root>
+  <div class="mx-auto w-full max-w-2xl rounded-2xl border border-dashed">
+    <Empty.Root>
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <KeyIcon />
+        </Empty.Media>
+        <Empty.Title>API key not found</Empty.Title>
+        <Empty.Description>The API key you are looking for does not exist.</Empty.Description>
+      </Empty.Header>
+
+      <Button href={resolve("dashboard/admin/api-keys")} variant="link" class="text-muted-foreground" size="sm">
+        <CircleArrowLeftIcon class="size-4" /> Go back
+      </Button>
+    </Empty.Root>
+  </div>
 {/if}

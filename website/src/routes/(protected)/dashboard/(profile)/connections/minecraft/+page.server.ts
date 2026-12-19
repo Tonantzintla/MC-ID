@@ -1,14 +1,15 @@
-import { MCIDky, minecraftKy } from "$lib/customKy";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import { minecraftAccount } from "$lib/shared/db/schema";
-import { readErrorBody } from "$lib/utils";
 import type { Actions } from "@sveltejs/kit";
 import { fail } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { db } from "#db";
+import { MCIDky, minecraftKy } from "#lib/customKy";
+import { auth } from "#lib/server/auth";
+import { lockUsers, type Tx } from "#lib/server/lock-users";
+import { minecraftAccount, user } from "#lib/shared/db/schema";
+import { readErrorBody } from "#lib/utils";
 import type { PageServerLoad } from "./$types";
 import { verifyCodeFormSchema } from "./schema";
 
@@ -57,20 +58,40 @@ export const actions: Actions = {
         });
       }
 
-      const [existingAccount, hasAccount] = await Promise.all([
-        db.query.minecraftAccount.findFirst({
-          where: eq(minecraftAccount.uuid, userData.id)
-        }),
-        db
-          .$count(
-            minecraftAccount,
-            and(eq(minecraftAccount.uuid, userData.id), eq(minecraftAccount.userId, locals.user!.id))
-          )
-          .then((count) => count > 0)
-      ]);
+      const userId = locals.user!.id;
+      const result = await db.transaction(async (tx) => {
+        const owner = await tx.query.minecraftAccount.findFirst({
+          where: eq(minecraftAccount.uuid, userData.id),
+          columns: { userId: true }
+        });
+        await lockUsers(tx, owner ? [userId, owner.userId] : [userId]);
 
-      if (hasAccount) {
-        console.info(`User ${locals.user!.id} already has the Minecraft account ${username} linked.`);
+        // Re-read under the lock: another request may have moved the account in between.
+        const existingAccount = await tx.query.minecraftAccount.findFirst({
+          where: eq(minecraftAccount.uuid, userData.id)
+        });
+        if (existingAccount && existingAccount.userId !== userId && existingAccount.userId !== owner?.userId) {
+          return { status: "changed" as const };
+        }
+        if (existingAccount?.userId === userId) return { status: "linked" as const };
+
+        if (existingAccount) {
+          console.info(`An account with the username ${username} is already linked.`);
+          // Remove the existing account to transfer it
+          await tx.delete(minecraftAccount).where(eq(minecraftAccount.uuid, userData.id));
+          if (existingAccount.primary) await promoteNewestAccount(tx, existingAccount.userId);
+        }
+
+        const isPrimary = await saveMinecraftAccount(tx, userId, userData.id, userData.name);
+        return { status: "saved" as const, transferred: !!existingAccount, isPrimary };
+      });
+
+      if (result.status === "changed") {
+        return fail(409, { form, error: `The Minecraft account ${username} changed owner while linking. Try again.` });
+      }
+
+      if (result.status === "linked") {
+        console.info(`User ${userId} already has the Minecraft account ${username} linked.`);
         return {
           success: true,
           message: `The Minecraft account ${username} is already linked to your profile.`,
@@ -78,17 +99,13 @@ export const actions: Actions = {
         };
       }
 
-      if (existingAccount) {
-        console.info(`An account with the username ${username} is already linked.`);
-        // Remove the existing account to transfer it
-        await db.delete(minecraftAccount).where(eq(minecraftAccount.uuid, userData.id));
+      if (result.isPrimary) {
+        await auth.api.updateUser({ headers: request.headers, body: { name: userData.name } });
       }
-
-      await saveMinecraftAccount(locals.user!.id, userData.id, userData.name, request);
 
       return {
         success: true,
-        message: existingAccount
+        message: result.transferred
           ? "This account was already linked. We have automatically transferred it to this MC-ID account."
           : undefined,
         form
@@ -122,29 +139,31 @@ export const actions: Actions = {
   }
 };
 
-async function saveMinecraftAccount(userId: string, uuid: string, username: string, request: Request) {
-  const hasPrimary = await db.$count(
+// Call with the user locked (lockUsers). Returns whether the new account became the primary one.
+async function saveMinecraftAccount(tx: Tx, userId: string, uuid: string, username: string) {
+  const hasPrimary = await tx.$count(
     minecraftAccount,
     and(eq(minecraftAccount.userId, userId), eq(minecraftAccount.primary, true))
   );
 
-  const updateNamePromise =
-    hasPrimary === 0
-      ? auth.api.updateUser({
-          headers: request.headers,
-          body: {
-            name: username
-          }
-        })
-      : Promise.resolve(null);
+  await tx.insert(minecraftAccount).values({
+    userId,
+    uuid,
+    username,
+    primary: hasPrimary === 0
+  });
 
-  await Promise.all([
-    db.insert(minecraftAccount).values({
-      userId,
-      uuid,
-      username,
-      primary: hasPrimary === 0
-    }),
-    updateNamePromise
-  ]);
+  return hasPrimary === 0;
+}
+
+// The previous owner lost their primary account to a transfer: their newest remaining account takes its place.
+async function promoteNewestAccount(tx: Tx, userId: string) {
+  const next = await tx.query.minecraftAccount.findFirst({
+    where: eq(minecraftAccount.userId, userId),
+    orderBy: (mc, { desc }) => [desc(mc.createdAt)]
+  });
+  if (!next) return;
+
+  await tx.update(minecraftAccount).set({ primary: true }).where(eq(minecraftAccount.id, next.id));
+  await tx.update(user).set({ name: next.username }).where(eq(user.id, userId));
 }

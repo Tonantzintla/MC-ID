@@ -1,9 +1,9 @@
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
 import { error, fail, redirect, type Actions } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { db } from "#db";
+import { auth } from "#lib/server/auth";
 import type { PageServerLoad } from "./$types";
 import { clientMetadata } from "./client";
 import { appSchema, deleteAppSchema } from "./schema";

@@ -1,4 +1,5 @@
-import { dev } from "$app/environment";
+import { createRequire } from "node:module";
+import { dev } from "$app/env";
 import pino from "pino";
 
 export enum LogLevel {
@@ -43,7 +44,8 @@ class Logger {
       },
       transport: dev
         ? {
-            target: "pino-pretty",
+            // Absolute path: pino resolves bare targets from the caller's stack frame, which Vite's module runner hides.
+            target: createRequire(import.meta.url).resolve("pino-pretty"),
             options: {
               colorize: true,
               translateTime: "SYS:standard",

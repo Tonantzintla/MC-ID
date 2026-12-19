@@ -1,15 +1,16 @@
-<script lang="ts" generics="TData">
+<script lang="ts" generics="TData extends RowData">
   import { DataTableFacetedFilter, DataTableViewOptions, booleanOptions } from "$components/data-table";
+  import type { DataTableFeatures } from "$components/data-table/features";
   import { Button } from "$ui/button";
   import { Input } from "$ui/input";
   import * as Select from "$ui/select";
   import XIcon from "@lucide/svelte/icons/x";
-  import type { Table } from "@tanstack/table-core";
+  import type { RowData, Table } from "@tanstack/svelte-table";
 
-  const { table }: { table: Table<TData> } = $props();
+  const { table }: { table: Table<DataTableFeatures, TData> } = $props();
 
   let filterColumn: string = $state("Name");
-  const isFiltered = $derived(table.getState().columnFilters.length > 0);
+  const isFiltered = $derived(table.atoms.columnFilters.get().length > 0);
   const disabledCol = $derived(table.getColumn("Disabled"));
 </script>
 
@@ -37,8 +38,8 @@
           {#each table
             .getAllColumns()
             .filter((col) => typeof col.accessorFn !== "undefined" && col.getCanFilter()) as column (column.id)}
-            <Select.Item value={column.id} class="capitalize">
-              {column.id}
+            <Select.Item value={column.id}>
+              <span class="capitalize">{column.id}</span>
             </Select.Item>
           {/each}
         </Select.Group>
@@ -50,9 +51,11 @@
     {/if}
 
     {#if isFiltered}
-      <Button variant="ghost" onclick={() => table.resetColumnFilters()} class="h-8 px-2 lg:px-3">
-        Reset
-        <XIcon />
+      <Button variant="ghost" onclick={() => table.resetColumnFilters()} size="icon" class="h-8 w-auto">
+        <span class="flex items-center gap-1.5 px-2 lg:px-3">
+          Reset
+          <XIcon />
+        </span>
       </Button>
     {/if}
   </div>

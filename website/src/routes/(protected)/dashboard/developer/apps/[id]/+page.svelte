@@ -46,8 +46,9 @@
   <Card.Root>
     <Card.Header>
       <Card.Title>Connect to MC-ID</Card.Title>
-      <Card.Description
-        >Use discovery to configure your OAuth library. Your registered authentication method is {authMethod}.</Card.Description>
+      <Card.Description>
+        Use discovery to configure your OAuth library. Your registered authentication method is {authMethod}.
+      </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
       <dl class="flex flex-col gap-3">

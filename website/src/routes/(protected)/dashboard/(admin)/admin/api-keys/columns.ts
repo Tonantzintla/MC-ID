@@ -1,14 +1,15 @@
 import { DateTooltip } from "$components/data-table";
+import type { DataTableFeatures } from "$components/data-table/features";
 import MinecraftUser from "$components/data-table/minecraft-user.svelte";
 import DataTableSortingButton from "$components/data-table/sorting-button.svelte";
 import { Checkbox } from "$ui/checkbox";
-import { renderComponent } from "$ui/data-table";
-import type { ColumnDef } from "@tanstack/table-core";
+import { renderComponent } from "@tanstack/svelte-table";
+import type { ColumnDef } from "@tanstack/svelte-table";
 import { formatDuration, intervalToDuration, toDate } from "date-fns";
 import type { ApiKeyType } from "./+page.server";
 import DataTableActions from "./data-table-actions.svelte";
 
-export const columns: ColumnDef<ApiKeyType>[] = [
+export const columns: ColumnDef<DataTableFeatures, ApiKeyType>[] = [
   {
     id: "select",
     header: ({ table }) =>

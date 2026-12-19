@@ -1,5 +1,5 @@
-import { db as database, type DB } from "$lib/server/db";
 import { os } from "@orpc/server";
+import { db as database, type DB } from "#db";
 
 export const dbProviderMiddleware = os.$context<{ db?: DB }>().middleware(async ({ context, next }) => {
   /**

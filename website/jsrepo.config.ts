@@ -8,11 +8,11 @@ export default defineConfig({
   paths: {
     ui: "$ui/extras",
     component: "$components",
-    block: "$lib/components",
+    block: "#lib/components",
     hook: "$hooks/extras",
     action: "$actions/extras",
     util: "$utils",
-    lib: "$lib"
+    lib: "#lib"
   },
   transforms: [oxfmt()]
 });

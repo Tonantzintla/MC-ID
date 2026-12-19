@@ -1,4 +1,6 @@
-import { db } from "$lib/server/db";
+import { and, isNotNull, lt, or } from "drizzle-orm";
+import cron from "node-cron";
+import { db } from "#db";
 import {
   apikey,
   oauthAccessToken,
@@ -6,9 +8,7 @@ import {
   session,
   verification,
   verificationCodes
-} from "$lib/shared/db/schema";
-import { and, isNotNull, lt, or } from "drizzle-orm";
-import cron from "node-cron";
+} from "#lib/shared/db/schema";
 
 // Every hour, cleanup all expired entries in all tables that have an expiry column
 export const cleanupDbCron = cron.createTask(

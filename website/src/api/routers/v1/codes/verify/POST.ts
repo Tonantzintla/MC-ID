@@ -3,10 +3,10 @@ import { authMiddleware } from "$api/middlewares/auth";
 import { MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
 import { defaultPermissions, getUsernameFromMcid, logger } from "$api/utils";
 import { resolve } from "$app/paths";
-import { verificationCodes } from "$lib/shared/db/schema";
 import { ORPCError } from "@orpc/server";
 import { and, eq, gte } from "drizzle-orm";
 import { z } from "zod";
+import { verificationCodes } from "#lib/shared/db/schema";
 
 const VerifyCodeInput = z
   .object({

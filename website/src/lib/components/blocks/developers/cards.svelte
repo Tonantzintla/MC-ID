@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
-  import { type Icon as IconType } from "@lucide/svelte";
+  import type { LucideIcon } from "@lucide/svelte";
   import CodeXml from "@lucide/svelte/icons/code-xml";
   import Globe from "@lucide/svelte/icons/globe";
   import Palette from "@lucide/svelte/icons/palette";
+  import { Card, CardContent, CardHeader } from "#lib/components/ui/card";
   import CardDecorator from "./card-decorator.svelte";
 </script>
 
@@ -44,7 +44,7 @@
   description
 }: {
   title: string;
-  icon: typeof IconType;
+  icon: LucideIcon;
   description: string;
 })}
   <Card class="group relative mx-auto overflow-hidden rounded-none border shadow-card/5 *:text-center">

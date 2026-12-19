@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { createBotttsNeutralAvatar } from "$lib/avatar";
-  import { cn } from "$lib/utils";
   import * as Avatar from "$ui/avatar";
   import type { OAuthClient } from "@better-auth/oauth-provider";
   import type { AvatarRootProps } from "bits-ui";
+  import { createBotttsNeutralAvatar } from "#lib/avatar";
+  import { cn } from "#lib/utils";
 
   type Props = {
     client_id: OAuthClient["client_id"];

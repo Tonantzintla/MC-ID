@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
-  import { type Icon as IconType } from "@lucide/svelte";
+  import type { LucideIcon } from "@lucide/svelte";
   import Fingerprint from "@lucide/svelte/icons/fingerprint";
   import HatGlasses from "@lucide/svelte/icons/hat-glasses";
   import UserCog from "@lucide/svelte/icons/user-cog";
+  import { Card, CardContent, CardHeader } from "#lib/components/ui/card";
   import CardDecorator from "./card-decorator.svelte";
 </script>
 
@@ -45,7 +45,7 @@
   description
 }: {
   title: string;
-  icon: typeof IconType;
+  icon: LucideIcon;
   description: string;
 })}
   <div class="group shadow-card/5">

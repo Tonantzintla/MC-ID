@@ -1,0 +1,89 @@
+---
+title: Troubleshooting
+description: Fixes for common MC-ID errors in the standard (OIDC) flow and the headless flow.
+---
+
+## Both flows
+
+### A player cannot join the MC-ID server
+
+Mojang blocks some accounts from joining any multiplayer server, so they cannot verify with MC-ID either. This covers child accounts whose family settings turn off multiplayer, players banned from multiplayer and demo accounts without the full game ([Minecraft Help Center](https://help.minecraft.net/hc/en-us/articles/360042221252-Troubleshooting-Errors-Playing-Minecraft-Multiplayer-Games-with-a-Child-Account)). The player sees an error about multiplayer being disabled when they try to join. A parent can turn multiplayer on in the Microsoft Family settings.
+
+## Standard (OIDC) flow
+
+### `invalid_scope`
+
+- The request asks for a scope that is not enabled on the app. New apps only have `openid` and `profile`. Enable `email`, `connections` or `offline_access` on the app's page in the dashboard, or remove the scope from the request.
+- The scope does not exist. MC-ID supports `openid`, `profile`, `email`, `connections` and `offline_access`; see [scopes](/reference/scopes-and-claims/#scopes).
+- The UserInfo endpoint returns `invalid_scope` when the access token was issued without `openid`.
+
+### Redirect URI mismatch
+
+The authorization endpoint shows an `invalid redirect uri` error instead of redirecting back to you.
+
+- The `redirect_uri` must match a registered URI exactly: scheme, host, port, path and trailing slash. `https://example.com/callback` and `https://example.com/callback/` are different URIs.
+- Web apps must use `https`. Plain `http` is only allowed on `localhost`, `127.0.0.1` and `[::1]`, for local development. Register those URIs separately from your production ones.
+- Native apps can use a custom scheme or `http` on a loopback address. For loopback URIs the port may differ from the registered one.
+
+At the token endpoint, a `redirect_uri` that differs from the one in the authorization request fails with `invalid_grant` and `redirect_uri mismatch`.
+
+### "You must verify your email address"
+
+Creating an app or an API key requires a verified MC-ID email address. Open the verification email from MC-ID, or request a new one from your account settings, then try again.
+
+### `invalid_client` at the token endpoint
+
+The token request authenticates differently from the method registered on the app, or the credentials are wrong.
+
+- Apps use `client_secret_basic` by default: credentials go in an HTTP Basic `Authorization` header, not the body. Many libraries default to `client_secret_post`, so set the method explicitly.
+- If the app is registered with `client_secret_post`, send `client_id` and `client_secret` in the body and no `Authorization` header.
+- If the app is a public client (`none`), send `client_id` only.
+- If you reset the client secret, update it everywhere it is configured.
+
+See [token request](/advanced/manual-oidc/#token-request) for each method.
+
+### `accounts` is empty
+
+`accounts` is `[]` when the user has not linked a Minecraft account to MC-ID. Ask the user to link one in their MC-ID dashboard and sign in again, or let them continue without one if your app allows it.
+
+If `accounts` is missing entirely, the access token was issued without the `profile` scope. If `name` or `email` is missing from the ID token, read it from the [UserInfo endpoint](/advanced/manual-oidc/#userinfo-endpoint): the ID token never contains scope claims.
+
+### EdDSA is not supported
+
+MC-ID signs ID tokens only with `EdDSA` (Ed25519). Errors like `unsupported algorithm`, `invalid algorithm` or `no matching key` mean your JWT library or its configuration does not handle EdDSA or OKP keys. Upgrade the library, add `EdDSA` to its allowed algorithms, or switch to one that supports it, such as [`jose`](https://github.com/panva/jose) for JavaScript. Do not disable signature verification.
+
+### `invalid_grant` when refreshing
+
+Each refresh returns a new refresh token and revokes the old one. Store the new token from every refresh response. Also check that the app has the refresh token grant enabled and the original authorization request included `offline_access`.
+
+## Headless flow
+
+### `410 CODE_EXPIRED`
+
+`codes/verify` found no matching code for this UUID and API key. Causes:
+
+- The player typed the wrong code. The real code stays valid, so let them retry, up to your attempt limit.
+- The UUID differs from the one used in `codes/request`. Use the UUID stored in the player's session.
+- The player has not joined `auth.mc-id.com` yet, so no code exists.
+- More than 5 minutes passed since `codes/request`.
+- `codes/request` was called again for this player with your API key, which replaced the code the player saw.
+- The player entered a code listed for a different app. Each app has its own code; tell players to use the line with your app's name.
+- The code was already used.
+
+For the last three, call `codes/request` again and have the player rejoin `auth.mc-id.com`.
+
+### `400 BAD_REQUEST`
+
+The request body failed validation. The code must be exactly 6 digits, so remove the space the server shows (`123 456` becomes `123456`). The UUID must be 32 lowercase hex digits; dashes are removed for you, uppercase letters are rejected.
+
+### `403 FORBIDDEN`
+
+The API key is invalid, revoked or missing the `codes` permissions. Check that the full key is in the `X-API-Key` header, or create a new key under [API keys](/getting-started/register-an-app/#api-keys). A missing header returns `401 UNAUTHORIZED` instead.
+
+### `429 TOO_MANY_REQUESTS`
+
+The API key used its 300 requests for the current 5-minute window, counted across both endpoints. Wait the number of milliseconds in `data.tryAgainIn` before retrying. If you hit this under normal use, check for retry loops, and keep each key to a single app.
+
+### "No pending verification code was found"
+
+The player joined `auth.mc-id.com` before your backend called `codes/request`, or after the code expired. Call `codes/request` first, then tell the player to join.

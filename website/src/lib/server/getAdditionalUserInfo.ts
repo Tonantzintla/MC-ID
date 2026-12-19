@@ -1,6 +1,6 @@
-import { Scope } from "$lib/scopes";
-import { db } from "$lib/server/db";
 import type { User } from "better-auth";
+import { db } from "#db";
+import { Scope } from "#lib/scopes";
 
 type UserInfoSuccess = {
   accounts?: { uuid: string; username: string; primary: boolean }[];

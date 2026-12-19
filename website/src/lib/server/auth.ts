@@ -1,27 +1,32 @@
-import { building, dev } from "$app/environment";
+import { building, dev } from "$app/env";
+import {
+  ADDRESS_HEADER,
+  BETTER_AUTH_SECRET,
+  BETTER_AUTH_URL,
+  DISCORD_CLIENT_ID,
+  DISCORD_CLIENT_SECRET
+} from "$app/env/private";
+import { PUBLIC_BASE_URL } from "$app/env/public";
 import { getRequestEvent } from "$app/server";
-import { env as privateEnv } from "$env/dynamic/private";
-import { env as publicEnv } from "$env/dynamic/public";
-import { Scope } from "$lib/scopes";
-import { EmailService } from "$lib/server/email-service";
-import { getAdditionalUserInfo } from "$lib/server/getAdditionalUserInfo";
-import { hashOptions } from "$lib/server/hash-options";
-import { generateRandomSecret } from "$lib/server/secret-generator";
 import { apiKey } from "@better-auth/api-key";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { hash as argon2Hash, verify as argon2Verify } from "@node-rs/argon2";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware } from "better-auth/api";
 import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import { openAPI } from "better-auth/plugins";
 import { admin } from "better-auth/plugins/admin";
 import { customSession } from "better-auth/plugins/custom-session";
 import { jwt } from "better-auth/plugins/jwt";
 import { sveltekitCookies } from "better-auth/svelte-kit";
+import { Scope } from "#lib/scopes";
+import { EmailService } from "#lib/server/email-service";
+import { getAdditionalUserInfo } from "#lib/server/getAdditionalUserInfo";
+import { hashOptions } from "#lib/server/hash-options";
+import { revokeTokensWithoutConsent, tokenRequestClientId } from "#lib/server/oauth-revoke";
+import { generateRandomSecret } from "#lib/server/secret-generator";
 import { db } from "./db";
-
-const { PUBLIC_BASE_URL } = publicEnv;
-const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADDRESS_HEADER, BETTER_AUTH_SECRET, BETTER_AUTH_URL } = privateEnv;
 
 const BUILD_TIME_AUTH_SECRET = "build-time-placeholder-secret-for-sveltekit-build";
 const BUILD_TIME_BASE_URL = "http://localhost:3000";
@@ -116,6 +121,14 @@ const options = {
     }
   },
   disabledPaths: ["/token"],
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/oauth2/token") return;
+      // A token issued while the user deauthorized the app must not survive (see revokeTokensWithoutConsent).
+      const clientId = tokenRequestClientId(ctx.body, ctx.headers);
+      if (clientId) await revokeTokensWithoutConsent(clientId);
+    })
+  },
   plugins: [
     passkey({
       rpID: new URL(baseURL).hostname,
@@ -141,6 +154,8 @@ const options = {
       grantTypes: ["authorization_code", "refresh_token"],
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
+      // Lets web clients use http loopback redirects in local development (replaces the old pnpm patch).
+      allowInsecureRedirectUri: (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
       clientPrivileges: async ({ action, user }) => {
         if (!user || action === "configure-client-credentials-scopes") return false;
         if (action !== "create") return true;
@@ -158,7 +173,9 @@ const options = {
       clientRegistrationDefaultScopes: [Scope.OPENID, Scope.PROFILE],
       advertisedMetadata: {
         scopes_supported: Object.values(Scope),
-        claims_supported: ["sub", "name", "email", "email_verified", "accounts", "connections"]
+        claims_supported: ["sub", "name", "email", "email_verified", "accounts", "connections"],
+        // The dashboard registers public PKCE clients, but "none" is only derived when DCR is open.
+        token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post", "private_key_jwt"]
       },
       customUserInfoClaims: async ({ user, scopes: requestedScopes }) => {
         return await getAdditionalUserInfo(user, requestedScopes as Scope[]);
@@ -188,13 +205,8 @@ export const auth = betterAuth({
           username: true
         }
       });
-      return {
-        primaryMcAccount,
-        user: {
-          ...user
-        },
-        session
-      };
+
+      return { primaryMcAccount, user: { ...user }, session };
     }, options),
     sveltekitCookies(getRequestEvent)
   ]

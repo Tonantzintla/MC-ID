@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { SCORE_NAMING } from "$lib/constants/password-score";
   import * as Password from "$ui/extras/password";
   import * as Form from "$ui/form";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -7,7 +6,8 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { SCORE_NAMING } from "#lib/constants/password-score";
   import { passwordUpdateSchema, type PasswordUpdateSchema } from "./schema";
 
   const { data }: { data: { passwordUpdateForm: SuperValidated<Infer<PasswordUpdateSchema>> } } = $props();
@@ -61,8 +61,9 @@
     <Form.Control>
       {#snippet children({ props })}
         <Form.Label for={props.name}>Current Password</Form.Label>
-        <Form.Description
-          >If you want to change your password, you need to enter your current password first.</Form.Description>
+        <Form.Description>
+          If you want to change your password, you need to enter your current password first.
+        </Form.Description>
         <Password.Root>
           <Password.Input {...props} bind:value={$formData["current-password"]} autocomplete="current-password">
             <Password.ToggleVisibility />
@@ -80,8 +81,9 @@
     <Form.Control>
       {#snippet children({ props })}
         <Form.Label for={props.name}>New Password</Form.Label>
-        <Form.Description
-          >Your new password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.</Form.Description>
+        <Form.Description>
+          Your new password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.
+        </Form.Description>
         <Password.Root>
           <Password.Input {...props} bind:value={$formData["new-password"]} autocomplete="new-password">
             <Password.ToggleVisibility />
@@ -123,10 +125,7 @@
     </Form.Control>
   </Form.Field>
 
-  <Form.Button
-    disabled={!isTainted($tainted) || $submitting}
-    class="transition-all duration-300"
-    variant={!isTainted($tainted) ? "secondary" : "default"}>
+  <Form.Button disabled={!isTainted($tainted) || $submitting} variant={!isTainted($tainted) ? "secondary" : "default"}>
     {#if !$submitting}
       Update Password
     {:else}

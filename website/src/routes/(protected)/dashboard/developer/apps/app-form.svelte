@@ -1,10 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { authClient } from "$lib/auth-client";
-  import { createBotttsNeutralAvatar } from "$lib/avatar";
-  import * as Accordion from "$lib/components/ui/accordion";
-  import { Checkbox } from "$lib/components/ui/checkbox";
-  import { Scope, scopes } from "$lib/scopes";
   import * as Alert from "$ui/alert";
   import * as Avatar from "$ui/avatar";
   import { Button } from "$ui/button";
@@ -27,7 +22,12 @@
   import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { authClient } from "#lib/auth-client";
+  import { createBotttsNeutralAvatar } from "#lib/avatar";
+  import * as Accordion from "#lib/components/ui/accordion";
+  import { Checkbox } from "#lib/components/ui/checkbox";
+  import { Scope, scopes } from "#lib/scopes";
   import { resetSecret } from "./[id]/reset.remote";
   import ProtocolFields from "./protocol-fields.svelte";
   import { appSchema, deleteAppSchema, type AppSchema, type DeleteAppSchema } from "./schema";
@@ -246,7 +246,7 @@
         {/if}
         {#if usesClientSecret}
           <div class="flex flex-col gap-2">
-            <Label for="secret" class="flex items-center gap-2">
+            <Label for="secret">
               <Tooltip.Root>
                 <Tooltip.Trigger>
                   <CircleQuestionMark class="size-4 text-muted-foreground" />
@@ -288,7 +288,7 @@
             {#if appSecret}
               <div transition:slide={{ duration: 300, easing: cubicOut }}>
                 <Alert.Root>
-                  <Alert.Title class="text-lg">Heads up!</Alert.Title>
+                  <Alert.Title><span class="block text-lg">Heads up!</span></Alert.Title>
                   <Alert.Description>
                     Make sure to store your app secret securely. You won't be able to see it again after this page.
                     <br /> <br />
@@ -317,9 +317,10 @@
     <Form.Control>
       {#snippet children({ props })}
         <Form.Label for={props.name}>URI</Form.Label>
-        <Form.Description
-          >This is the URI to your app's website or homepage. It will be displayed in the dashboard and used in the
-          OAuth2 flow.</Form.Description>
+        <Form.Description>
+          This is the URI to your app's website or homepage. It will be displayed in the dashboard and used in the
+          OAuth2 flow.
+        </Form.Description>
         <Input {...props} bind:value={$appFormData.uri} type="url" autocomplete="url" />
         <Form.FieldErrors variant="single" />
       {/snippet}
@@ -330,13 +331,15 @@
 
   <Accordion.Root type="single">
     <Accordion.Item value="redirect-uris" class="group/redirect-uris">
-      <Accordion.Trigger class="group-has-data-fs-error/redirect-uris:text-destructive"
-        >Redirect URIs</Accordion.Trigger>
+      <div class="group-has-data-fs-error/redirect-uris:text-destructive">
+        <Accordion.Trigger>Redirect URIs</Accordion.Trigger>
+      </div>
       <Accordion.Content>
         <Form.Fieldset form={appForm} name="redirectUris">
-          <Form.Description
-            >These are the URIs that your app can redirect to after a user authorizes it. Make sure to include all the
-            URIs that your app will use.</Form.Description>
+          <Form.Description>
+            These are the URIs that your app can redirect to after a user authorizes it. Make sure to include all the
+            URIs that your app will use.
+          </Form.Description>
           {#each $appFormData.redirectUris as _, i (i)}
             <Form.ElementField form={appForm} name="redirectUris[{i}]">
               <Form.Control>
@@ -351,10 +354,11 @@
                       type="button"
                       aria-label={`Remove redirect URI ${i + 1}`}
                       variant="link"
-                      size="sm"
-                      class="group absolute top-1/2 right-2 h-auto -translate-y-1/2 transform p-0 text-destructive"
+                      size="icon"
+                      class="group absolute top-1/2 right-2 size-auto -translate-y-1/2 transform"
                       onclick={() => ($appFormData.redirectUris = $appFormData.redirectUris.filter((_, j) => j !== i))}>
-                      <CircleMinus class="opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
+                      <CircleMinus
+                        class="text-destructive opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
                     </Button>
                   </div>
                   <Form.FieldErrors variant="single" />
@@ -374,20 +378,21 @@
               </div>
             {/if}
           {:else}
-            <Form.Description class="text-sm text-muted-foreground"
-              >Please fill in all the URIs before adding a new one.</Form.Description>
+            <Form.Description>Please fill in all the URIs before adding a new one.</Form.Description>
           {/if}
         </Form.Fieldset>
       </Accordion.Content>
     </Accordion.Item>
     <Accordion.Item value="contact-emails" class="group/contact-emails">
-      <Accordion.Trigger class="group-has-data-fs-error/contact-emails:text-destructive"
-        >Contact Emails</Accordion.Trigger>
+      <div class="group-has-data-fs-error/contact-emails:text-destructive">
+        <Accordion.Trigger>Contact Emails</Accordion.Trigger>
+      </div>
       <Accordion.Content>
         <Form.Fieldset form={appForm} name="contacts">
-          <Form.Description
-            >These are the email addresses that we can use to contact you about your app. They will not be shared with
-            users.</Form.Description>
+          <Form.Description>
+            These are the email addresses that we can use to contact you about your app. They will not be shared with
+            users.
+          </Form.Description>
           {#each $appFormData.contacts as _, i (i)}
             <Form.ElementField form={appForm} name="contacts[{i}]">
               <Form.Control>
@@ -402,10 +407,11 @@
                       type="button"
                       aria-label={`Remove contact email ${i + 1}`}
                       variant="link"
-                      size="sm"
-                      class="group absolute top-1/2 right-2 h-auto -translate-y-1/2 transform p-0 text-destructive"
+                      size="icon"
+                      class="group absolute top-1/2 right-2 size-auto -translate-y-1/2 transform"
                       onclick={() => ($appFormData.contacts = $appFormData.contacts.filter((_, j) => j !== i))}>
-                      <CircleMinus class="opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
+                      <CircleMinus
+                        class="text-destructive opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
                     </Button>
                   </div>
                 {/snippet}
@@ -425,17 +431,18 @@
               </div>
             {/if}
           {:else}
-            <Form.Description class="text-sm text-muted-foreground"
-              >Please fill in all the contacts before adding a new one.</Form.Description>
+            <Form.Description>Please fill in all the contacts before adding a new one.</Form.Description>
           {/if}
         </Form.Fieldset>
       </Accordion.Content>
     </Accordion.Item>
 
     <Accordion.Item value="scopes" class="group/scopes">
-      <Accordion.Trigger class="group-has-data-fs-error/scopes:text-destructive">Scopes</Accordion.Trigger>
+      <div class="group-has-data-fs-error/scopes:text-destructive">
+        <Accordion.Trigger>Scopes</Accordion.Trigger>
+      </div>
       <Accordion.Content>
-        <Form.Fieldset form={appForm} name="scopes" class="gap-0">
+        <Form.Fieldset form={appForm} name="scopes">
           <div class="mb-4">
             <Form.Description>Select the scopes that your app will request</Form.Description>
           </div>
@@ -457,10 +464,10 @@
                         }
                       }} />
                     <div class="flex flex-col gap-1">
-                      <Form.Label class="font-normal">
-                        {scope.label}
+                      <Form.Label>
+                        <span class="font-normal">{scope.label}</span>
                       </Form.Label>
-                      <Form.Description class="text-sm text-muted-foreground">
+                      <Form.Description>
                         {scope.description}
                       </Form.Description>
                     </div>
@@ -475,14 +482,17 @@
     </Accordion.Item>
 
     <Accordion.Item value="metadata" class="group/metadata">
-      <Accordion.Trigger class="group-has-data-fs-error/metadata:text-destructive">Metadata</Accordion.Trigger>
+      <div class="group-has-data-fs-error/metadata:text-destructive">
+        <Accordion.Trigger>Metadata</Accordion.Trigger>
+      </div>
       <Accordion.Content class="flex flex-col gap-4">
         <Form.Field form={appForm} name="description">
           <Form.Control>
             {#snippet children({ props })}
               <Form.Label for={props.name}>Description</Form.Label>
-              <Form.Description
-                >This is a short description of your app, it will be displayed in the dashboard.</Form.Description>
+              <Form.Description>
+                This is a short description of your app, it will be displayed in the dashboard.
+              </Form.Description>
               <Textarea
                 {...props}
                 class="resize-none"
@@ -534,7 +544,6 @@
       contactErrors ||
       $appSubmitting ||
       (isCreate && !emailVerified)}
-    class="capitalize transition-all duration-300"
     variant={!appIsTainted($appTainted) || urlErrors || contactErrors || $appSubmitting || (isCreate && !emailVerified)
       ? "secondary"
       : "default"}>
@@ -577,10 +586,7 @@
       </Form.Control>
     </Form.Field>
 
-    <Form.Button
-      disabled={$deleteAppSubmitting}
-      class="mt-2 capitalize transition-all duration-300"
-      variant="destructive">
+    <Form.Button disabled={$deleteAppSubmitting} class="mt-2" variant="destructive">
       {#if !$deleteAppSubmitting}
         Delete App
       {:else}

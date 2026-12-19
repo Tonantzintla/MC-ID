@@ -25,7 +25,6 @@
   },
   "js/ts.updateImportsOnFileMove.enabled": "prompt",
   "eslint.validate": ["javascript", "typescript", "svelte"],
-  "prettier.documentSelectors": ["**/*.svelte"],
   "oxc.fmt.configPath": ".oxfmtrc.json",
   "workbench.editor.customLabels.patterns": {
     // Page

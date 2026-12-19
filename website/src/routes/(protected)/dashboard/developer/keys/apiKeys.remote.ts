@@ -1,7 +1,7 @@
 import { command, getRequestEvent, query } from "$app/server";
-import { auth } from "$lib/server/auth";
 import { error } from "@sveltejs/kit";
 import { z } from "zod/v4-mini";
+import { auth } from "#lib/server/auth";
 
 export const getApiKeys = query(async () => {
   const { request } = getRequestEvent();

@@ -1,9 +1,9 @@
-import { getOAuthQuery } from "$lib/oauth-query";
-import { Scope } from "$lib/scopes";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import type { MCIDOAuthClient } from "$lib/types/oauth";
 import { z } from "zod";
+import { db } from "#db";
+import { getOAuthQuery } from "#lib/oauth-query";
+import { Scope } from "#lib/scopes";
+import { auth } from "#lib/server/auth";
+import type { MCIDOAuthClient } from "#lib/types/oauth";
 import type { PageServerLoad } from "./$types";
 
 const claimsSchema = z.object({ userinfo: z.record(z.string(), z.unknown()).optional() });

@@ -5,7 +5,6 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { cubicOut } from "svelte/easing";
-  import { SvelteURLSearchParams } from "svelte/reactivity";
   import { crossfade } from "svelte/transition";
   import type { PageProps } from "./$types";
   import LoginForm from "./login-form.svelte";
@@ -13,7 +12,7 @@
 
   let { data }: PageProps = $props();
 
-  const queryParams = $derived(new SvelteURLSearchParams(page.url.searchParams));
+  const queryParams = $derived(page.url.searchParams);
   const resetSuccess = $derived(queryParams.get("reset"));
   const tabParam = $derived(queryParams.get("tab"));
 
@@ -54,7 +53,7 @@
       <Tabs.Trigger
         value={tab.value}
         class="relative border-none data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent"
-        data-sveltekit-noscroll
+        data-sveltekit-reset="false"
         data-state={isActive ? "active" : "inactive"}>
         {#if isActive}
           <div

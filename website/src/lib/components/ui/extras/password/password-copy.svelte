@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { cn } from "$lib/utils.js";
   import { CopyButton } from "$ui/extras/copy-button";
   import { usePasswordCopy } from "$ui/extras/password/password.svelte.js";
-  import type { PasswordCopyButtonProps } from "$ui/extras/password/types.js";
+  import type { PasswordCopyButtonProps } from "$ui/extras/password/types";
+  import { cn } from "#lib/utils";
 
   let { ref = $bindable(null), class: className, ...rest }: PasswordCopyButtonProps = $props();
 

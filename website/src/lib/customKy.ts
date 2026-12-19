@@ -1,9 +1,6 @@
-import { env as privateEnv } from "$env/dynamic/private";
-import { env as publicEnv } from "$env/dynamic/public";
+import { MCID_API_KEY } from "$app/env/private";
+import { PUBLIC_API_URL } from "$app/env/public";
 import ky from "ky";
-
-const { PUBLIC_API_URL } = publicEnv;
-const { MCID_API_KEY } = privateEnv;
 
 export const MCIDky = ky.create({
   prefix: PUBLIC_API_URL,
