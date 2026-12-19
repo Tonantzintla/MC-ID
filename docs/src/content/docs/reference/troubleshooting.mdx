@@ -3,6 +3,12 @@ title: Troubleshooting
 description: Fixes for common MC-ID errors in the standard (OIDC) flow and the headless flow.
 ---
 
+## Both flows
+
+### A player cannot join the MC-ID server
+
+Mojang blocks some accounts from joining any multiplayer server, so they cannot verify with MC-ID either. This covers child accounts whose family settings turn off multiplayer, players banned from multiplayer and demo accounts without the full game ([Minecraft Help Center](https://help.minecraft.net/hc/en-us/articles/360042221252-Troubleshooting-Errors-Playing-Minecraft-Multiplayer-Games-with-a-Child-Account)). The player sees an error about multiplayer being disabled when they try to join. A parent can turn multiplayer on in the Microsoft Family settings.
+
 ## Standard (OIDC) flow
 
 ### `invalid_scope`
