@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.0
+
+### Major Changes
+
+- [#19](https://github.com/Tonantzintla/MC-ID/pull/19) [`57d1c74`](https://github.com/Tonantzintla/MC-ID/commit/57d1c74890c6c7525f1adc64941b0d887e104c29) Thanks [@DarthGigi](https://github.com/DarthGigi)! - Every app now gets its own verification code, and the kick message lists each code next to its app's name, with MC-ID's own account-link code labelled "MC-ID (link account)". Before, all apps with a pending request shared one code, so an app could take the code a player typed into it and use it to link that player's Minecraft account to another MC-ID account. `GET /api/v1/plugin/code/{userId}` now returns `{ codes: [{ app, code }] }` instead of `{ code }`, so self-hosters must update the plugin and the website together. API key names are shown to players and must be 5 to 32 characters of letters, numbers, spaces and `. _ ' -`, without MC-ID or Mojang in the name.
+  
+  Deauthorizing or reporting an app now also revokes the access and refresh tokens it holds for you, including ones a token refresh issues while you deauthorize. Before, the app's refresh token kept working.
+  
+  Linking, unlinking and choosing a primary Minecraft account no longer race with each other, and moving a primary account to another MC-ID account makes the previous owner's newest remaining account their primary. A Minecraft account not found while unlinking or making it primary now returns 404 instead of 500.
+
+### Minor Changes
+
+- [#19](https://github.com/Tonantzintla/MC-ID/pull/19) [`94e116b`](https://github.com/Tonantzintla/MC-ID/commit/94e116b41d69fcb858552e84aecf490d78308c46) Thanks [@DarthGigi](https://github.com/DarthGigi)! - Upgrade dependencies across the website, docs and plugin. The website moves to Node 26 and SvelteKit 3 (env vars declared in `src/env.ts`, `#lib` subpath imports), TanStack Table 9, postgres 4 and better-auth 1.7.30. Local `http://localhost` OAuth redirects now go through `allowInsecureRedirectUri` instead of a pnpm patch. The plugin now builds against Velocity API 4.4.1, which needs Java 25 on the proxy. The website now runs its database migrations on startup instead of through an entrypoint script, runs as a non-root user in Docker, and checks the origin of cross-site form submissions again (OAuth token requests are exempt).
+
 ## 3.3.2
 
 ### Patch Changes
