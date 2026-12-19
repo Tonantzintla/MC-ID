@@ -1,12 +1,12 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { Button } from "$lib/components/ui/button";
-  import { cn } from "$lib/utils";
   import Menu from "@lucide/svelte/icons/menu";
   import X from "@lucide/svelte/icons/x";
   import { mode } from "mode-watcher";
   import { scrollY } from "svelte/reactivity/window";
+  import { Button } from "#lib/components/ui/button";
+  import { cn } from "#lib/utils";
 
   type MenuItem = {
     name: string;
@@ -43,12 +43,12 @@
           <a href={resolve("/")} aria-label="home" class="flex items-center space-x-2">
             {#if mode.current === "dark"}
               <enhanced:img
-                src="$lib/assets/MC-ID-White.svg"
+                src="#lib/assets/MC-ID-White.svg"
                 class="pointer-events-none h-5.5 w-auto select-none"
                 alt="MC-ID"></enhanced:img>
             {:else}
               <enhanced:img
-                src="$lib/assets/MC-ID-BG.svg"
+                src="#lib/assets/MC-ID-BG.svg"
                 class="pointer-events-none h-8.5 w-auto select-none"
                 alt="MC-ID"></enhanced:img>
             {/if}
@@ -72,9 +72,7 @@
             {#each menuItems as item, index (index)}
               <li>
                 <!-- eslint-disable svelte/no-navigation-without-resolve -->
-                <a
-                  href={item.href}
-                  class="block text-accent-foreground duration-150 hover:text-muted-foreground dark:text-muted-foreground dark:hover:text-accent-foreground">
+                <a href={item.href} class="block text-muted-foreground duration-150 hover:text-foreground">
                   <span>{item.name}</span>
                 </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -84,7 +82,7 @@
         </div>
         <div
           class={cn([
-            "mb-6 w-full flex-wrap items-center justify-end space-y-8 rounded-3xl border bg-background p-6 shadow-2xl shadow-zinc-300/20 data-[show=false]:invisible md:flex-nowrap lg:m-0 lg:flex lg:w-fit lg:gap-6 lg:space-y-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none dark:shadow-none dark:lg:bg-transparent",
+            "mb-6 w-full flex-wrap items-center justify-end space-y-8 rounded-3xl border bg-background p-6 shadow-2xl shadow-border/20 data-[show=false]:invisible md:flex-nowrap lg:m-0 lg:flex lg:w-fit lg:gap-6 lg:space-y-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none dark:shadow-none dark:lg:bg-transparent",
             menuState ? "block lg:flex" : "hidden lg:flex"
           ])}
           data-show={showLoginButtons}>
@@ -92,11 +90,10 @@
             <ul class="space-y-6 text-base">
               {#each menuItems as item, index (index)}
                 <li>
-                  <Button
-                    href={item.href}
-                    variant="link"
-                    class="block text-muted-foreground duration-150 hover:text-accent-foreground">
-                    <span>{item.name}</span>
+                  <Button href={item.href} variant="link" class="block">
+                    <span class="text-muted-foreground transition-colors group-hover/button:text-foreground">
+                      {item.name}
+                    </span>
                   </Button>
                 </li>
               {/each}
