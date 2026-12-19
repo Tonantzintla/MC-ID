@@ -163,7 +163,9 @@ const options = {
       clientRegistrationDefaultScopes: [Scope.OPENID, Scope.PROFILE],
       advertisedMetadata: {
         scopes_supported: Object.values(Scope),
-        claims_supported: ["sub", "name", "email", "email_verified", "accounts", "connections"]
+        claims_supported: ["sub", "name", "email", "email_verified", "accounts", "connections"],
+        // The dashboard registers public PKCE clients, but "none" is only derived when DCR is open.
+        token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post", "private_key_jwt"]
       },
       customUserInfoClaims: async ({ user, scopes: requestedScopes }) => {
         return await getAdditionalUserInfo(user, requestedScopes as Scope[]);
