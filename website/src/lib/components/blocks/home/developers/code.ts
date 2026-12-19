@@ -1,24 +1,22 @@
 import { codeToHtml } from "shiki/bundle/web";
 
 export const code = `import { betterAuth } from "better-auth";
-import { oidc } from "better-auth/plugins";
+import { genericOAuth } from "better-auth/plugins";
 
 export const auth = betterAuth({
-    // ...
-    plugins: [
-        oidc({
-            loginPage: "/sign-in",
-            providers: [
-                {
-                    id: "mc-id",
-                    clientId: "...",
-                    clientSecret: "...",
-                    issuer: "https://mc-id.com",
-                }
-            ]
-        })
-    ],
-    // ...
+  plugins: [
+    genericOAuth({
+      config: [{
+        providerId: "mc-id",
+        clientId: process.env.MC_ID_CLIENT_ID!,
+        clientSecret: process.env.MC_ID_CLIENT_SECRET!,
+        discoveryUrl: "https://mc-id.com/.well-known/openid-configuration",
+        scopes: ["openid", "profile"],
+        pkce: true,
+        tokenEndpointAuth: { method: "client_secret_basic" }
+      }]
+    })
+  ]
 });`;
 
 export const html = await codeToHtml(code, {
