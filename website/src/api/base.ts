@@ -1,8 +1,8 @@
 import { authBase } from "$api/middlewares/auth";
 import { betterAuthProviderMiddleware } from "$api/middlewares/better-auth";
 import { dbProviderMiddleware } from "$api/middlewares/db";
-import type { Auth } from "$lib/server/auth";
 import type { RequestHeadersPluginContext } from "@orpc/server/plugins";
+import type { Auth } from "#lib/server/auth";
 
 type ApiKeyData = NonNullable<Awaited<ReturnType<Auth["api"]["verifyApiKey"]>>["key"]>;
 

@@ -1,5 +1,5 @@
-import { auth as betterAuth, type Auth } from "$lib/server/auth";
 import { os } from "@orpc/server";
+import { auth as betterAuth, type Auth } from "#lib/server/auth";
 
 export const betterAuthProviderMiddleware = os.$context<{ auth?: Auth }>().middleware(async ({ context, next }) => {
   /**

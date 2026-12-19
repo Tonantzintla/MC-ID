@@ -1,13 +1,15 @@
 <script lang="ts">
-  import favicon from "$lib/assets/favicon.svg";
-  import { initLastSynced, initSidebarsState } from "$lib/context";
-  import { IsHover } from "$lib/hooks/is-hover.svelte";
+  import { beforeNavigate } from "$app/navigation";
+  import { updated } from "$app/state";
   import Spinner from "$ui/spinner/spinner.svelte";
   import * as Tooltip from "$ui/tooltip";
   import { ModeWatcher, mode } from "mode-watcher";
   import { setContext } from "svelte";
   import SvelteSeo from "svelte-seo";
   import { Toaster, type ToasterProps } from "svelte-sonner";
+  import favicon from "#lib/assets/favicon.svg";
+  import { initLastSynced, initSidebarsState } from "#lib/context";
+  import { IsHover } from "#lib/hooks/is-hover.svelte.js";
   import "./layout.css";
 
   const { children } = $props();
@@ -23,6 +25,11 @@
   setContext("isHover", isHover);
   initSidebarsState();
   initLastSynced();
+
+  // A new version was deployed: load the next page fresh instead of mixing old client code with the new server.
+  beforeNavigate(({ willUnload, to }) => {
+    if (updated.current && !willUnload && to?.url) location.href = to.url.href;
+  });
 </script>
 
 <svelte:window

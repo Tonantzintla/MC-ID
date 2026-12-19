@@ -1,7 +1,6 @@
 import { router } from "$api/router";
 import { ApiErrorSchema, MinecraftUsernameSchema, MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
-import { dev } from "$app/environment";
-import { auth } from "$lib/server/auth";
+import { dev } from "$app/env";
 import { SmartCoercionPlugin } from "@orpc/json-schema";
 import type { OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
@@ -10,6 +9,7 @@ import { onError } from "@orpc/server";
 import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import type { RequestHandler } from "@sveltejs/kit";
+import { auth } from "#lib/server/auth";
 
 const servers = [
   {

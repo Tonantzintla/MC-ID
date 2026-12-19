@@ -1,8 +1,8 @@
-import { auth } from "$lib/server/auth";
 import type { Actions } from "@sveltejs/kit";
 import { fail } from "@sveltejs/kit";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { auth } from "#lib/server/auth";
 import type { PageServerLoad } from "./$types";
 import { passwordUpdateSchema } from "./schema";
 

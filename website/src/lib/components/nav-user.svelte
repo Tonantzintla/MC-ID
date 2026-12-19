@@ -1,14 +1,14 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import * as Avatar from "$components/ui/avatar/index.js";
-  import * as DropdownMenu from "$components/ui/dropdown-menu/index.js";
-  import * as Sidebar from "$components/ui/sidebar/index.js";
-  import { useSidebar } from "$components/ui/sidebar/index.js";
-  import type { PrimaryMcAccount } from "$lib/types/global";
+  import * as Avatar from "$components/ui/avatar";
+  import * as DropdownMenu from "$components/ui/dropdown-menu";
+  import * as Sidebar from "$components/ui/sidebar";
+  import { useSidebar } from "$components/ui/sidebar";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import type { User } from "better-auth";
+  import type { PrimaryMcAccount } from "#lib/types/global";
 
   const primaryMcAccount = $derived<PrimaryMcAccount | undefined>(page.data?.primaryMcAccount);
   const user = $derived<User>(page.data?.user);
@@ -47,7 +47,7 @@
         side={sidebar.isMobile ? "bottom" : "right"}
         align="end"
         sideOffset={4}>
-        <DropdownMenu.Label class="p-0 font-normal">
+        <div class="text-muted-foreground">
           <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
             <Avatar.Root class="size-8 rounded-none after:rounded-none after:border-0">
               <Avatar.Image
@@ -63,14 +63,11 @@
               <span class="truncate text-xs">{user?.email}</span>
             </div>
           </div>
-        </DropdownMenu.Label>
+        </div>
         <DropdownMenu.Separator />
         <DropdownMenu.Item>
           {#snippet child({ props })}
-            <a href={resolve("/logout")} {...props}>
-              <LogOutIcon />
-              Log out
-            </a>
+            <a href={resolve("logout")} {...props}><LogOutIcon /> Log out</a>
           {/snippet}
         </DropdownMenu.Item>
       </DropdownMenu.Content>

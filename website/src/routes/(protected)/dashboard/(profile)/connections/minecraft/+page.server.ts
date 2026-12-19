@@ -1,14 +1,14 @@
-import { MCIDky, minecraftKy } from "$lib/customKy";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import { minecraftAccount } from "$lib/shared/db/schema";
-import { readErrorBody } from "$lib/utils";
 import type { Actions } from "@sveltejs/kit";
 import { fail } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { superValidate } from "sveltekit-superforms";
-import { zod4 as zod } from "sveltekit-superforms/adapters";
+import { zod } from "sveltekit-superforms/adapters/zod4";
+import { db } from "#db";
+import { MCIDky, minecraftKy } from "#lib/customKy";
+import { auth } from "#lib/server/auth";
+import { minecraftAccount } from "#lib/shared/db/schema";
+import { readErrorBody } from "#lib/utils";
 import type { PageServerLoad } from "./$types";
 import { verifyCodeFormSchema } from "./schema";
 

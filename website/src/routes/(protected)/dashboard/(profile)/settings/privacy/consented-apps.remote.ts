@@ -1,9 +1,9 @@
 import { command, getRequestEvent, query } from "$app/server";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import type { MCIDOAuthClient } from "$lib/types/oauth";
 import { error } from "@sveltejs/kit";
 import { z } from "zod/v4-mini";
+import { db } from "#db";
+import { auth } from "#lib/server/auth";
+import type { MCIDOAuthClient } from "#lib/types/oauth";
 
 export const getConsentedApps = query(async () => {
   const { request } = getRequestEvent();

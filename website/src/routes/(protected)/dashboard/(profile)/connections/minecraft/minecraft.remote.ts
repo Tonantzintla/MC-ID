@@ -1,13 +1,13 @@
 import { command, getRequestEvent, query } from "$app/server";
-import { MCIDky, minecraftKy } from "$lib/customKy";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import { minecraftAccount } from "$lib/shared/db/schema";
-import { readErrorBody } from "$lib/utils";
 import { error } from "@sveltejs/kit";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { z } from "zod";
+import { db } from "#db";
+import { MCIDky, minecraftKy } from "#lib/customKy";
+import { auth } from "#lib/server/auth";
+import { minecraftAccount } from "#lib/shared/db/schema";
+import { readErrorBody } from "#lib/utils";
 import { username as usernameSchema } from "./schema";
 
 const requestCodeSchema = z.object({

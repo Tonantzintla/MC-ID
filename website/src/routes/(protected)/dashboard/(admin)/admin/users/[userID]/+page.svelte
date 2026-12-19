@@ -1,8 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { DateTooltip } from "$components/data-table";
-  import { authClient } from "$lib/auth-client";
-  import { roles, type UserRole } from "$lib/roles";
   import * as AlertDialog from "$ui/alert-dialog";
   import { Badge } from "$ui/badge";
   import { Button } from "$ui/button";
@@ -32,7 +30,9 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { authClient } from "#lib/auth-client";
+  import { roles, type UserRole } from "#lib/roles";
   import { rolesSnippet } from "../snippets.svelte";
   import type { PageProps } from "./$types";
   import { banFormSchema } from "./schema";
@@ -46,7 +46,6 @@
   let calendarValue = $state<DateValue | undefined>(undefined);
   let calendarOpen = $state(false);
   let banModalOpen = $state(false);
-
   const initialRoles = $derived(user?.role ? (user.role.split(",") as UserRole[]) : []);
   const canSaveRoles = $derived<boolean>(
     JSON.stringify(value.slice().sort()) !== JSON.stringify(initialRoles.slice().sort())
@@ -54,6 +53,7 @@
   const selectContent = $derived<string[]>(
     roles.filter((role) => value.includes(role.value)).map((role) => role.label)
   );
+
   const banDurationInSeconds = $derived.by<number>(() => {
     if (calendarValue) {
       // The number of seconds until the ban expires. If not provided, the ban will never expire.
@@ -378,9 +378,7 @@
 
                 <AlertDialog.Footer>
                   <AlertDialog.Cancel type="button">Cancel</AlertDialog.Cancel>
-                  <AlertDialog.Action
-                    disabled={!isTainted($tainted) || $submitting}
-                    class="transition-all duration-300">
+                  <AlertDialog.Action disabled={!isTainted($tainted) || $submitting}>
                     {#snippet child({ props })}
                       <Form.Button {...props}>
                         {#if !$submitting}
@@ -400,17 +398,19 @@
     </Card.Footer>
   </Card.Root>
 {:else}
-  <Empty.Root class="mx-auto w-full max-w-2xl border">
-    <Empty.Header>
-      <Empty.Media variant="icon">
-        <UserRoundXIcon />
-      </Empty.Media>
-      <Empty.Title>User not found</Empty.Title>
-      <Empty.Description>The user you are looking for does not exist.</Empty.Description>
-    </Empty.Header>
-    <Button href={resolve("/dashboard/admin/users")} variant="link" class="text-muted-foreground" size="sm">
-      <CircleArrowLeftIcon class="size-4" />
-      Go back
-    </Button>
-  </Empty.Root>
+  <div class="mx-auto w-full max-w-2xl rounded-2xl border border-dashed">
+    <Empty.Root>
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <UserRoundXIcon />
+        </Empty.Media>
+        <Empty.Title>User not found</Empty.Title>
+        <Empty.Description>The user you are looking for does not exist.</Empty.Description>
+      </Empty.Header>
+
+      <Button href={resolve("dashboard/admin/users")} variant="link" class="text-muted-foreground" size="sm">
+        <CircleArrowLeftIcon class="size-4" /> Go back
+      </Button>
+    </Empty.Root>
+  </div>
 {/if}

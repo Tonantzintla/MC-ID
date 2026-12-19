@@ -11,7 +11,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon" class="relative size-8 p-0">
+      <Button {...props} variant="ghost" size="icon-sm" class="relative">
         <span class="sr-only">Open menu</span>
         <EllipsisIcon />
       </Button>
@@ -35,6 +35,8 @@
           loading: "Copying API Key ID...",
           success: "API Key ID copied to clipboard",
           error: "Failed to copy API Key ID"
-        })}>Copy API Key ID</DropdownMenu.Item>
+        })}>
+      Copy API Key ID
+    </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

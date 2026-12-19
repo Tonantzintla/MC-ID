@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { authClient } from "$lib/auth-client";
   import { Button } from "$ui/button";
   import { Input } from "$ui/input";
   import * as InputGroup from "$ui/input-group";
@@ -8,6 +7,7 @@
   import { CircleMinus, Key } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
   import { slide } from "svelte/transition";
+  import { authClient } from "#lib/auth-client";
   import { deletePasskey, getPasskeys, updatePasskey } from "./passkeys.remote";
 
   let newPasskeyName = $state("");
@@ -105,8 +105,9 @@
         class="w-full" />
       <Button
         disabled={changingPasskeys || !newPasskeyName.trim()}
-        onclick={() => changePasskey(addPasskey, "Adding passkey...", "Passkey added successfully!")}
-        >Add Passkey</Button>
+        onclick={() => changePasskey(addPasskey, "Adding passkey...", "Passkey added successfully!")}>
+        Add Passkey
+      </Button>
     </div>
   </div>
 </div>

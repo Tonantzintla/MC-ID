@@ -1,9 +1,7 @@
-import { env } from "$env/dynamic/private";
-import * as schema from "$lib/shared/db/schema";
+import { DATABASE_URL } from "$app/env/private";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-
-const { DATABASE_URL } = env;
+import * as schema from "#lib/shared/db/schema";
 
 const client = postgres(DATABASE_URL);
 

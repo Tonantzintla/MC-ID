@@ -1,7 +1,7 @@
 <script lang="ts">
   import Cards from "$components/blocks/developers/cards.svelte";
   import InDepth from "$components/blocks/developers/in-depth.svelte";
-  import { Button } from "$lib/components/ui/button";
+  import { Button } from "#lib/components/ui/button";
 </script>
 
 <Cards />

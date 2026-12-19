@@ -34,9 +34,9 @@
 </script>
 
 <script lang="ts">
-  import { cn } from "$lib/utils.js";
   import { Button, type ButtonProps as ButtonPrimitiveProps } from "$ui/extras/button";
   import { Spinner } from "$ui/extras/spinner";
+  import { cn } from "#lib/utils";
 
   let {
     ref = $bindable(null),

@@ -1,10 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { authClient } from "$lib/auth-client";
-  import { createBotttsNeutralAvatar } from "$lib/avatar";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Button } from "$lib/components/ui/button";
-  import { Spinner } from "$lib/components/ui/spinner";
   import * as Avatar from "$ui/avatar";
   import * as Card from "$ui/card";
   import * as Password from "$ui/extras/password";
@@ -14,6 +9,11 @@
   import { formatDistanceStrict } from "date-fns";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import { authClient } from "#lib/auth-client";
+  import { createBotttsNeutralAvatar } from "#lib/avatar";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Button } from "#lib/components/ui/button";
+  import { Spinner } from "#lib/components/ui/spinner";
   import type { PageProps } from "./$types";
   import { deleteApiKey, getApiKeys } from "./apiKeys.remote";
   import KeyForm from "./key-form.svelte";
@@ -61,12 +61,13 @@
     <Alert.Root>
       <AlertCircle class="h-4 w-4" />
       <Alert.Title>Email Verification Required</Alert.Title>
-      <Alert.Description
-        >You must verify your email address before you can create API keys. Please check your inbox for a verification
-        email.</Alert.Description>
+      <Alert.Description>
+        You must verify your email address before you can create API keys. Please check your inbox for a verification
+        email.
+      </Alert.Description>
     </Alert.Root>
   {/if}
-  <Alert.Root class="flex items-start gap-3">
+  <Alert.Root class="flex items-start">
     <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
     <div class="min-w-0 space-y-1.5">
       <Alert.Title>Heads up!</Alert.Title>
@@ -79,38 +80,40 @@
       </Alert.Description>
     </div>
   </Alert.Root>
-  <Card.Root
-    class="w-full bg-background data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[disabled=true]:select-none"
+  <div
+    class="w-full data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[disabled=true]:select-none"
     data-disabled={!emailVerified}>
-    <Card.Header>
-      <Card.Title>API Keys</Card.Title>
-      <Card.Description>Manage your API Keys</Card.Description>
-    </Card.Header>
+    <Card.Root class="w-full bg-background">
+      <Card.Header>
+        <Card.Title>API Keys</Card.Title>
+        <Card.Description>Manage your API Keys</Card.Description>
+      </Card.Header>
 
-    <Card.Content>
-      <KeyForm {data} />
-    </Card.Content>
+      <Card.Content>
+        <KeyForm {data} />
+      </Card.Content>
 
-    <svelte:boundary>
-      {@const apiKeys = await allApiKeys}
-      {#if apiKeys.length > 0 || createdKey}
-        <div class="grid grid-cols-1 gap-4 px-6 py-6">
-          {#if createdKey}
-            {@render keyCard(createdKey)}
-          {/if}
-          {#each apiKeys.filter((apiKey) => apiKey.id !== createdKey?.id && !deletedKeyIds.includes(apiKey.id)) as apiKey (apiKey.id)}
-            {@render keyCard(apiKey)}
-          {/each}
-        </div>
-      {/if}
-      {#snippet pending()}
-        <div class="flex w-full items-center justify-center py-10"><Spinner /></div>
-      {/snippet}
-      {#snippet failed()}
-        <p class="px-6 py-4 text-destructive">Failed to load your API keys. Please try again later.</p>
-      {/snippet}
-    </svelte:boundary>
-  </Card.Root>
+      <svelte:boundary>
+        {@const apiKeys = await allApiKeys}
+        {#if apiKeys.length > 0 || createdKey}
+          <div class="grid grid-cols-1 gap-4 px-6 py-6">
+            {#if createdKey}
+              {@render keyCard(createdKey)}
+            {/if}
+            {#each apiKeys.filter((apiKey) => apiKey.id !== createdKey?.id && !deletedKeyIds.includes(apiKey.id)) as apiKey (apiKey.id)}
+              {@render keyCard(apiKey)}
+            {/each}
+          </div>
+        {/if}
+        {#snippet pending()}
+          <div class="flex w-full items-center justify-center py-10"><Spinner /></div>
+        {/snippet}
+        {#snippet failed()}
+          <p class="px-6 py-4 text-destructive">Failed to load your API keys. Please try again later.</p>
+        {/snippet}
+      </svelte:boundary>
+    </Card.Root>
+  </div>
 </div>
 
 {#snippet keyCard(apiKey: ApiKey & { key?: string; permissions?: { [key: string]: string[] } | null })}
@@ -133,17 +136,18 @@
         <Avatar.Fallback class="rounded-none">{apiKey.name?.slice(0, 2).toUpperCase()}</Avatar.Fallback>
       </Avatar.Root>
     </div>
-    <Card.Header class="my-0 items-center justify-center px-6 py-0 text-center">
-      <Card.Title class="text-lg">{apiKey.name}</Card.Title>
+    <Card.Header class="my-0 items-center justify-center text-center">
+      <Card.Title><span class="block text-lg">{apiKey.name}</span></Card.Title>
     </Card.Header>
 
     {#if apiKey.key}
-      <Card.Content class="space-y-2 px-6">
+      <Card.Content class="space-y-2">
         <Alert.Root class="mt-2">
           <AlertCircle class="h-4 w-4" />
           <Alert.Title>Important!</Alert.Title>
-          <Alert.Description
-            >This is the only time you will see your API key. Make sure to copy it now and store it securely.</Alert.Description>
+          <Alert.Description>
+            This is the only time you will see your API key. Make sure to copy it now and store it securely.
+          </Alert.Description>
         </Alert.Root>
 
         <Password.Root class="w-full">
@@ -158,12 +162,15 @@
     <Card.Footer>
       {#if apiKey.createdAt && apiKey.updatedAt}
         {@const isSameTime = new Date(apiKey.createdAt).getTime() === new Date(apiKey.updatedAt).getTime()}
-        <Card.Description class="mx-auto text-xs"
-          >{isSameTime ? "Created" : "Updated"}
-          {formatDistanceStrict(isSameTime ? apiKey.createdAt : apiKey.updatedAt, currentTime, {
-            addSuffix: true,
-            in: tz(Intl.DateTimeFormat().resolvedOptions().timeZone)
-          })}</Card.Description>
+        <Card.Description class="mx-auto">
+          <span class="block text-xs">
+            {isSameTime ? "Created" : "Updated"}
+            {formatDistanceStrict(isSameTime ? apiKey.createdAt : apiKey.updatedAt, currentTime, {
+              addSuffix: true,
+              in: tz(Intl.DateTimeFormat().resolvedOptions().timeZone)
+            })}
+          </span>
+        </Card.Description>
       {/if}
     </Card.Footer>
   </Card.Root>

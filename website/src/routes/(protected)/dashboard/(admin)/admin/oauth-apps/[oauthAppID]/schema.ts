@@ -1,5 +1,5 @@
-import { REPORT_STATUSES } from "$lib/shared/enums/reportEnums";
 import { z } from "zod";
+import { REPORT_STATUSES } from "#lib/shared/enums/reportEnums";
 
 const oauthAppIDSchema = z.string().min(1, "OAuth App ID is required");
 export const updateOauthAppSchema = z.object({

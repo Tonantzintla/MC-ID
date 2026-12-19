@@ -137,6 +137,9 @@
 }
 
 @theme inline {
+  /* Tailwind's yellow-300, for the primary Minecraft account crown. */
+  --color-gold: oklch(90.5% 0.182 98.111);
+
   --font-sans: "Inter Variable", sans-serif;
 
   --font-sans--font-feature-settings:

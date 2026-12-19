@@ -1,5 +1,5 @@
-import type { Session, User } from "$lib/server/auth";
-import type { PrimaryMcAccount } from "$lib/types/global";
+import type { Session, User } from "#lib/server/auth";
+import type { PrimaryMcAccount } from "#lib/types/global";
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
 declare global {

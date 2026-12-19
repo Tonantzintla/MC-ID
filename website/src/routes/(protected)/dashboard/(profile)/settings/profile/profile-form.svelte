@@ -1,8 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { authClient } from "$lib/auth-client";
-  import { getLastSynced } from "$lib/context";
-  import { cn } from "$lib/utils";
   import { Button, buttonVariants } from "$ui/button";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
@@ -17,7 +14,10 @@
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { authClient } from "#lib/auth-client";
+  import { getLastSynced } from "#lib/context";
+  import { cn } from "#lib/utils";
   import { profileUpdateSchema, type ProfileUpdateSchema } from "./schema";
   import { serverDate, syncUser } from "./sync.remote";
 
@@ -159,8 +159,9 @@
           href="https://www.minecraft.net/profile"
           target="_blank"
           variant="link"
-          class="inline h-auto p-0">minecraft.net</Button
-        >.
+          class="inline h-auto p-0">
+          minecraft.net
+        </Button>.
       </div>
       <div class="flex gap-4">
         <Input value={username} disabled readonly maxlength={16} type="text" autocomplete="username" />
@@ -299,7 +300,6 @@
 
   <Form.Button
     disabled={!isTainted($tainted) || $submitting || syncingUser}
-    class="transition-all duration-300"
     variant={!isTainted($tainted) ? "secondary" : "default"}>
     {#if !$submitting}
       Update Profile

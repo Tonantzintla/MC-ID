@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Permissions } from "$api/utils";
 import { logger } from "$api/utils";
-import { type Auth } from "$lib/server/auth";
 import { os } from "@orpc/server";
 import { z } from "zod";
+import { type Auth } from "#lib/server/auth";
 
 const fingerprintApiKey = (apiKey: string) => createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
 

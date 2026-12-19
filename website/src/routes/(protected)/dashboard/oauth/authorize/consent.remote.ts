@@ -1,8 +1,8 @@
 import { command, getRequestEvent } from "$app/server";
-import { auth } from "$lib/server/auth";
 import { error } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { z } from "zod/v4-mini";
+import { auth } from "#lib/server/auth";
 
 const consentSchema = z.object({
   accept: z.boolean(),

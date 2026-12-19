@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { type Icon as IconType } from "@lucide/svelte";
+  import type { LucideIcon } from "@lucide/svelte";
   import CodeXmlIcon from "@lucide/svelte/icons/code-xml";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Eye from "@lucide/svelte/icons/eye";
@@ -15,7 +15,7 @@
   type SingleNavItem = {
     name: string;
     url: string;
-    icon: typeof IconType;
+    icon: LucideIcon;
     subItems?: undefined;
     target?: "_blank" | "_self" | "_parent" | "_top";
   };
@@ -128,11 +128,11 @@
 <script lang="ts">
   import { page } from "$app/state";
   import ThemeSelector from "$components/theme-selector.svelte";
-  import { getSidebarsState } from "$lib/context";
   import { Button } from "$ui/button";
   import * as Sidebar from "$ui/sidebar";
   import { useSidebar } from "$ui/sidebar/context.svelte";
   import type { ComponentProps } from "svelte";
+  import { getSidebarsState } from "#lib/context";
   import NavUser from "./nav-user.svelte";
   import Nav from "./nav.svelte";
 
@@ -144,12 +144,14 @@
 
 <Sidebar.Root {collapsible} {...restProps}>
   <Sidebar.Header>
-    <Button href="/dashboard" class="flex items-center justify-start gap-2" variant="ghost">
-      <enhanced:img src="$lib/assets/MC-ID-White.svg" class="pointer-events-none h-6 w-auto select-none" alt="MC-ID"
-      ></enhanced:img>
-      {#if sidebar.open}
-        <span class="text-lg">MC-ID</span>
-      {/if}
+    <Button href="/dashboard" class="flex items-center justify-start" variant="ghost">
+      <span class="flex items-center gap-2">
+        <enhanced:img src="#lib/assets/MC-ID-White.svg" class="pointer-events-none h-6 w-auto select-none" alt="MC-ID"
+        ></enhanced:img>
+        {#if sidebar.open}
+          <span class="text-lg">MC-ID</span>
+        {/if}
+      </span>
     </Button>
   </Sidebar.Header>
   <Sidebar.Content>

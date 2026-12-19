@@ -39,12 +39,13 @@
             <Form.Label>Application type</Form.Label>
             <Select.Root type="single" bind:value={$form.applicationType}>
               <Select.Trigger {...props} class="w-full">{selectedApplicationType}</Select.Trigger>
-              <Select.Content
-                ><Select.Group>
+              <Select.Content>
+                <Select.Group>
                   {#each applicationTypes as item (item.value)}
                     <Select.Item value={item.value} label={item.label}>{item.label}</Select.Item>
                   {/each}
-                </Select.Group></Select.Content>
+                </Select.Group>
+              </Select.Content>
             </Select.Root>
           {/snippet}
         </Form.Control>
@@ -65,12 +66,13 @@
                 }
               }}>
               <Select.Trigger {...props} class="w-full">{selectedAuthMethod}</Select.Trigger>
-              <Select.Content
-                ><Select.Group>
+              <Select.Content>
+                <Select.Group>
                   {#each authMethods as item (item.value)}
                     <Select.Item value={item.value} label={item.label}>{item.label}</Select.Item>
                   {/each}
-                </Select.Group></Select.Content>
+                </Select.Group>
+              </Select.Content>
             </Select.Root>
           {/snippet}
         </Form.Control>
@@ -90,9 +92,10 @@
           <Form.Control>
             {#snippet children({ props })}
               <Form.Label>Public JWKS</Form.Label>
-              <Form.Description
-                >Provide a JSON Web Key Set containing only public signing keys, or a JWKS URL below. Keep private keys
-                on your server.</Form.Description>
+              <Form.Description>
+                Provide a JSON Web Key Set containing only public signing keys, or a JWKS URL below. Keep private keys
+                on your server.
+              </Form.Description>
               <Textarea {...props} bind:value={$form.jwks} disabled={isEdit} rows={5} autocomplete="off" />
             {/snippet}
           </Form.Control>
@@ -102,8 +105,9 @@
           <Form.Control>
             {#snippet children({ props })}
               <Form.Label>JWKS URL</Form.Label>
-              <Form.Description
-                >Alternative to pasted keys. Requires an HTTPS origin trusted by the MC-ID operator.</Form.Description>
+              <Form.Description>
+                Alternative to pasted keys. Requires an HTTPS origin trusted by the MC-ID operator.
+              </Form.Description>
               <Input {...props} bind:value={$form.jwksUri} disabled={isEdit} type="url" />
             {/snippet}
           </Form.Control>
@@ -112,14 +116,16 @@
       {/if}
       <Alert.Root>
         <Alert.Title>Authorization code with PKCE</Alert.Title>
-        <Alert.Description
-          >All apps require PKCE using S256. The response type is code and the OpenID subject type is public. Client
-          credentials and device authorization are not enabled.</Alert.Description>
+        <Alert.Description>
+          All apps require PKCE using S256. The response type is code and the OpenID subject type is public. Client
+          credentials and device authorization are not enabled.
+        </Alert.Description>
       </Alert.Root>
       <Form.Fieldset form={appForm} name="grantTypes">
         <Form.Legend>Grant types</Form.Legend>
-        <Form.Description
-          >Authorization code is required. Enable refresh tokens only when you also select the offline_access scope.</Form.Description>
+        <Form.Description>
+          Authorization code is required. Enable refresh tokens only when you also select the offline_access scope.
+        </Form.Description>
         <div class="flex flex-col gap-3">
           <div class="flex items-center gap-2">
             <Checkbox id="grant-code" checked disabled /><label for="grant-code">Authorization code</label>
@@ -138,14 +144,16 @@
         <Form.FieldErrors />
       </Form.Fieldset>
       <Form.Field form={appForm} name="dpopBoundAccessTokens">
-        <Form.Control
-          >{#snippet children({ props })}
+        <Form.Control>
+          {#snippet children({ props })}
             <div class="flex items-center gap-2">
               <Checkbox {...props} bind:checked={$form.dpopBoundAccessTokens} /><Form.Label>Require DPoP</Form.Label>
             </div>
-            <Form.Description
-              >Only enable this if your client sends DPoP proofs when requesting and using tokens.</Form.Description>
-          {/snippet}</Form.Control>
+            <Form.Description>
+              Only enable this if your client sends DPoP proofs when requesting and using tokens.
+            </Form.Description>
+          {/snippet}
+        </Form.Control>
         <Form.FieldErrors />
       </Form.Field>
     </Accordion.Content>
@@ -155,13 +163,14 @@
     <Accordion.Content class="flex flex-col gap-4">
       <Form.Fieldset form={appForm} name="postLogoutRedirectUris">
         <Form.Legend>Post-logout redirect URIs</Form.Legend>
-        <Form.Description
-          >Allowed destinations after a user signs out through the OpenID logout endpoint. An administrator must enable
-          end-session support for your app.</Form.Description>
+        <Form.Description>
+          Allowed destinations after a user signs out through the OpenID logout endpoint. An administrator must enable
+          end-session support for your app.
+        </Form.Description>
         {#each $form.postLogoutRedirectUris as _, i (i)}
           <Form.ElementField form={appForm} name="postLogoutRedirectUris[{i}]">
-            <Form.Control
-              >{#snippet children({ props })}
+            <Form.Control>
+              {#snippet children({ props })}
                 <Form.Label>Logout redirect URI {i + 1}</Form.Label>
                 <div class="flex gap-2">
                   <Input {...props} bind:value={$form.postLogoutRedirectUris[i]} type="url" />
@@ -170,9 +179,12 @@
                     variant="outline"
                     onclick={() => {
                       $form.postLogoutRedirectUris = $form.postLogoutRedirectUris.filter((_, index) => index !== i);
-                    }}>Remove</Button>
+                    }}>
+                    Remove
+                  </Button>
                 </div>
-              {/snippet}</Form.Control>
+              {/snippet}
+            </Form.Control>
             <Form.FieldErrors />
           </Form.ElementField>
         {/each}
@@ -182,25 +194,30 @@
           variant="outline"
           onclick={() => {
             $form.postLogoutRedirectUris = [...$form.postLogoutRedirectUris, ""];
-          }}>Add logout URI</Button>
+          }}>
+          Add logout URI
+        </Button>
       </Form.Fieldset>
       <Form.Field form={appForm} name="backchannelLogoutUri">
-        <Form.Control
-          >{#snippet children({ props })}
+        <Form.Control>
+          {#snippet children({ props })}
             <Form.Label>Back-channel logout URL</Form.Label>
-            <Form.Description
-              >Your public HTTPS endpoint for signed logout notifications. Leave empty if your app does not handle them.</Form.Description>
+            <Form.Description>
+              Your public HTTPS endpoint for signed logout notifications. Leave empty if your app does not handle them.
+            </Form.Description>
             <Input {...props} bind:value={$form.backchannelLogoutUri} type="url" />
-          {/snippet}</Form.Control>
+          {/snippet}
+        </Form.Control>
         <Form.FieldErrors />
       </Form.Field>
       <Form.Field form={appForm} name="backchannelLogoutSessionRequired">
-        <Form.Control
-          >{#snippet children({ props })}
+        <Form.Control>
+          {#snippet children({ props })}
             <Form.Label>Include session ID in logout notifications</Form.Label>
             <Form.Description>Request the session identifier (sid) in backchannel logout tokens.</Form.Description>
             <Checkbox {...props} bind:checked={$form.backchannelLogoutSessionRequired} />
-          {/snippet}</Form.Control>
+          {/snippet}
+        </Form.Control>
         <Form.FieldErrors />
       </Form.Field>
     </Accordion.Content>
@@ -209,19 +226,21 @@
     <Accordion.Trigger>Software metadata</Accordion.Trigger>
     <Accordion.Content class="flex flex-col gap-4">
       <Form.Field form={appForm} name="softwareId">
-        <Form.Control
-          >{#snippet children({ props })}
+        <Form.Control>
+          {#snippet children({ props })}
             <Form.Label>Software ID</Form.Label>
             <Input {...props} bind:value={$form.softwareId} autocomplete="off" />
-          {/snippet}</Form.Control>
+          {/snippet}
+        </Form.Control>
         <Form.FieldErrors />
       </Form.Field>
       <Form.Field form={appForm} name="softwareVersion">
-        <Form.Control
-          >{#snippet children({ props })}
+        <Form.Control>
+          {#snippet children({ props })}
             <Form.Label>Software version</Form.Label>
             <Input {...props} bind:value={$form.softwareVersion} autocomplete="off" />
-          {/snippet}</Form.Control>
+          {/snippet}
+        </Form.Control>
         <Form.FieldErrors />
       </Form.Field>
     </Accordion.Content>

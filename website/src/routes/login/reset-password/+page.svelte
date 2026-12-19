@@ -1,7 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { SCORE_NAMING } from "$lib/constants/password-score";
   import { Button } from "$ui/button";
   import * as Card from "$ui/card";
   import * as Empty from "$ui/empty";
@@ -13,10 +12,10 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { cubicInOut } from "svelte/easing";
-  import { SvelteURLSearchParams } from "svelte/reactivity";
   import { fly } from "svelte/transition";
   import { superForm } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { SCORE_NAMING } from "#lib/constants/password-score";
   import type { PageServerData } from "./$types";
   import { resetPasswordFormSchema } from "./schema";
 
@@ -26,7 +25,7 @@
   let strength = $state<ZxcvbnResult>();
 
   const passesStrength = $derived((strength?.score ?? 0) >= 3);
-  const queryParams = $derived(new SvelteURLSearchParams(page.url.searchParams));
+  const queryParams = $derived(page.url.searchParams);
   const token = $derived(queryParams.get("token"));
 
   const form = untrack(() =>
@@ -58,22 +57,25 @@
   </Card.Header>
   <Card.Content>
     {#if !token}
-      <Empty.Root class="border">
-        <Empty.Header>
-          <Empty.Media variant="icon">
-            <XIcon />
-          </Empty.Media>
-          <Empty.Title>Invalid or Missing Token</Empty.Title>
-          <Empty.Description
-            >The token provided is either invalid or missing. Please check the link you received or request a new
-            password reset.</Empty.Description>
-        </Empty.Header>
-        <Empty.Content>
-          <div class="flex gap-2">
-            <Button size="sm" href={resolve("/login/forgot-password")}>Request New Token</Button>
-          </div>
-        </Empty.Content>
-      </Empty.Root>
+      <div class="rounded-2xl border border-dashed">
+        <Empty.Root>
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <XIcon />
+            </Empty.Media>
+            <Empty.Title>Invalid or Missing Token</Empty.Title>
+            <Empty.Description>
+              The token provided is either invalid or missing. Please check the link you received or request a new
+              password reset.
+            </Empty.Description>
+          </Empty.Header>
+          <Empty.Content>
+            <div class="flex gap-2">
+              <Button size="sm" href={resolve("login/forgot-password")}>Request New Token</Button>
+            </div>
+          </Empty.Content>
+        </Empty.Root>
+      </div>
     {:else}
       <form
         method="POST"
@@ -105,8 +107,9 @@
             <Form.Control>
               {#snippet children({ props })}
                 <Form.Label for={props.name}>Password</Form.Label>
-                <Form.Description
-                  >Your password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.</Form.Description>
+                <Form.Description>
+                  Your password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.
+                </Form.Description>
                 <Password.Root>
                   <Password.Input {...props} bind:value={$formData["new-password"]}>
                     <Password.ToggleVisibility />
@@ -129,8 +132,9 @@
             <Form.Control>
               {#snippet children({ props })}
                 <Form.Label for={props.name}>Confirm Password</Form.Label>
-                <Form.Description
-                  >Please re-enter your password to confirm it matches the one you entered above.</Form.Description>
+                <Form.Description>
+                  Please re-enter your password to confirm it matches the one you entered above.
+                </Form.Description>
                 <Password.Root>
                   <Password.Input {...props} bind:value={$formData["confirm-password"]}>
                     <Password.ToggleVisibility />

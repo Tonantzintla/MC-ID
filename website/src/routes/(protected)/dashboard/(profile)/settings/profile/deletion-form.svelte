@@ -7,7 +7,7 @@
   import { toast } from "svelte-sonner";
   import { slide } from "svelte/transition";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
   import { accountDeletionSchema, type AccountDeletionSchema } from "./schema";
 
   const { data }: { data: { accountDeletionForm: SuperValidated<Infer<AccountDeletionSchema>> } } = $props();
@@ -60,8 +60,9 @@
     <Form.Control>
       {#snippet children({ props })}
         <Form.Label for={props.name}>Current Password</Form.Label>
-        <Form.Description
-          >If you want to delete your account, you need to enter your current password first.</Form.Description>
+        <Form.Description>
+          If you want to delete your account, you need to enter your current password first.
+        </Form.Description>
         <Password.Root>
           <Password.Input {...props} bind:value={$formData["current-password"]} autocomplete="current-password">
             <Password.ToggleVisibility />
@@ -94,7 +95,6 @@
   {/if}
   <Form.Button
     disabled={!isTainted($tainted) || $submitting}
-    class="transition-all duration-300"
     variant={!isTainted($tainted) ? "secondary" : "destructive"}>
     {#if !$submitting}
       Delete Account

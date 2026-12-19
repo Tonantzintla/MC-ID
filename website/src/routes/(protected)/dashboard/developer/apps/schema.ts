@@ -1,5 +1,5 @@
-import { Scope } from "$lib/scopes";
 import { z } from "zod";
+import { Scope } from "#lib/scopes";
 
 const optionalHttpUrl = z
   .string()

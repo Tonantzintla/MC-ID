@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { invalidateAll } from "$app/navigation";
+  import { refreshAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { authClient } from "$lib/auth-client";
   import * as Alert from "$ui/alert";
   import * as Avatar from "$ui/avatar";
   import { Button } from "$ui/button";
@@ -13,6 +12,7 @@
   import MessageCircleOffIcon from "@lucide/svelte/icons/message-circle-off";
   import UserRound from "@lucide/svelte/icons/user-round";
   import { toast } from "svelte-sonner";
+  import { authClient } from "#lib/auth-client";
   import type { PageProps } from "./$types";
 
   const { data }: PageProps = $props();
@@ -35,7 +35,7 @@
     if (pending) return;
     pending = true;
     try {
-      const callbackURL = new URL(resolve("/dashboard/connections/discord"), page.url.origin).href;
+      const callbackURL = new URL(resolve("dashboard/connections/discord"), page.url.origin).href;
       const result = await authClient.linkSocial({
         provider: "discord",
         callbackURL,
@@ -55,7 +55,7 @@
     try {
       const result = await authClient.unlinkAccount({ accountId: account.accountId });
       if (result.error) throw new Error(result.error.message || "Unable to unlink Discord.");
-      await invalidateAll();
+      await refreshAll();
       toast.success("Discord account unlinked");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to unlink Discord.");
@@ -89,31 +89,30 @@
           {/snippet}
         </Avatar.Fallback>
       </Avatar.Root>
-      <Avatar.Root
-        class="pointer-events-none absolute bottom-0 left-4 z-30 size-44 translate-y-16 overflow-hidden rounded-full bg-card p-2 select-none after:border-0">
-        <Avatar.Image
-          loading="lazy"
-          class="rounded-full"
-          src={account.data?.avatar
-            ? `https://cdn.discordapp.com/avatars/${account.discordId}/${account.data.avatar}?size=256&animated=true`
-            : (account.user.image ?? undefined)}
-          alt="User's Discord Avatar" />
-        <Avatar.Fallback class="flex items-center justify-center rounded-full bg-black bg-blend-darken select-none">
-          <UserRound />
-        </Avatar.Fallback>
-      </Avatar.Root>
+      <div
+        class="pointer-events-none absolute bottom-0 left-4 z-30 size-44 translate-y-16 overflow-hidden rounded-full bg-card p-2 select-none">
+        <Avatar.Root class="size-full after:border-0">
+          <Avatar.Image
+            loading="lazy"
+            class="rounded-full"
+            src={account.data?.avatar
+              ? `https://cdn.discordapp.com/avatars/${account.discordId}/${account.data.avatar}?size=256&animated=true`
+              : (account.user.image ?? undefined)}
+            alt="User's Discord Avatar" />
+
+          <Avatar.Fallback class="flex items-center justify-center rounded-full bg-black select-none">
+            <UserRound />
+          </Avatar.Fallback>
+        </Avatar.Root>
+      </div>
     </div>
     <div class="relative mt-16 flex flex-row items-center gap-4 p-4">
       <div class="flex flex-col gap-1 break-all">
         <p class="text-2xl font-semibold">{account.user?.name}</p>
         <span class="text-sm">{account.data?.username}</span>
-        <div class="flex flex-row items-center gap-1">
-          <p class="text-sm text-muted-foreground">{account.discordId}</p>
-          <CopyButton
-            text={String(account.discordId)}
-            variant="ghost"
-            size="sm"
-            class="-my-2 text-muted-foreground hover:text-foreground" />
+        <div class="flex flex-row items-center gap-1 text-muted-foreground">
+          <p class="text-sm">{account.discordId}</p>
+          <CopyButton text={String(account.discordId)} variant="ghost" size="sm" class="-my-2" />
         </div>
         <Button class="mt-4" variant="destructive" disabled={pending} onclick={unlinkDiscord}>
           {#if pending}<Spinner data-icon="inline-start" />{/if}
@@ -123,22 +122,25 @@
     </div>
   </div>
 {:else}
-  <Empty.Root class="border">
-    <Empty.Header>
-      <Empty.Media variant="icon">
-        <MessageCircleOffIcon />
-      </Empty.Media>
-      <Empty.Title>No Discord Account Linked</Empty.Title>
-      <Empty.Description
-        >You haven't linked a Discord account yet. Get started by linking your Discord account.</Empty.Description>
-    </Empty.Header>
-    <Empty.Content>
-      <div class="flex gap-2">
-        <Button disabled={pending} onclick={linkDiscord}>
-          {#if pending}<Spinner data-icon="inline-start" />{/if}
-          Link Discord Account
-        </Button>
-      </div>
-    </Empty.Content>
-  </Empty.Root>
+  <div class="flex rounded-2xl border border-dashed">
+    <Empty.Root>
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <MessageCircleOffIcon />
+        </Empty.Media>
+        <Empty.Title>No Discord Account Linked</Empty.Title>
+        <Empty.Description>
+          You haven't linked a Discord account yet. Get started by linking your Discord account.
+        </Empty.Description>
+      </Empty.Header>
+      <Empty.Content>
+        <div class="flex gap-2">
+          <Button disabled={pending} onclick={linkDiscord}>
+            {#if pending}<Spinner data-icon="inline-start" />{/if}
+            Link Discord Account
+          </Button>
+        </div>
+      </Empty.Content>
+    </Empty.Root>
+  </div>
 {/if}

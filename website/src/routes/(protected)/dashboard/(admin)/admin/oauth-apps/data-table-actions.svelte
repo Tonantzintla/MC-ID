@@ -11,7 +11,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon" class="relative size-8 p-0">
+      <Button {...props} variant="ghost" size="icon-sm" class="relative">
         <span class="sr-only">Open menu</span>
         <EllipsisIcon />
       </Button>
@@ -37,6 +37,8 @@
           loading: "Copying OAuth App ID...",
           success: "OAuth App ID copied to clipboard",
           error: "Failed to copy OAuth App ID"
-        })}>Copy OAuth App ID</DropdownMenu.Item>
+        })}>
+      Copy OAuth App ID
+    </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

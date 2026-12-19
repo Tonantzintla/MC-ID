@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { page } from "$app/state";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Button } from "$lib/components/ui/button";
-  import type { PrimaryMcAccount } from "$lib/types/global";
   import * as skinview3d from "skinview3d";
   import { untrack } from "svelte";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Button } from "#lib/components/ui/button";
+  import type { PrimaryMcAccount } from "#lib/types/global";
   import type { LayoutProps } from "./$types";
 
   const { children }: LayoutProps = $props();
@@ -60,7 +60,7 @@
       {/if}
       <canvas
         bind:this={minecraftAvatar}
-        class="relative size-full translate-y-3 transform-gpu overflow-hidden rounded-lg opacity-0 transition-all duration-[3s] data-[loaded=true]:translate-y-0 data-[loaded=true]:opacity-100"
+        class="relative size-full translate-y-3 transform-gpu overflow-hidden rounded-lg opacity-0 transition-all duration-3000 data-[loaded=true]:translate-y-0 data-[loaded=true]:opacity-100"
         data-loaded={!canvasIsLoading}></canvas>
     </div>
   {/if}
@@ -73,7 +73,9 @@
           Please set a primary Minecraft account in <Button
             href="/dashboard/connections/minecraft"
             variant="link"
-            class="px-0 underline underline-offset-2">Connections</Button> to get the full experience.
+            class="px-0 underline underline-offset-2">
+            Connections
+          </Button> to get the full experience.
         </p>
       </Alert.Description>
     </Alert.Root>

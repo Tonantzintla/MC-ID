@@ -2,20 +2,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import OauthAppAvatar from "$components/oauth-app-avatar.svelte";
-  import * as Avatar from "$lib/components/ui/avatar";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import * as Empty from "$lib/components/ui/empty/index.js";
-  import * as Item from "$lib/components/ui/item";
-  import * as Popover from "$lib/components/ui/popover";
-  import { ScrollArea } from "$lib/components/ui/scroll-area";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { IsHover } from "$lib/hooks/is-hover.svelte";
-  import { scopes } from "$lib/scopes";
-  import type { PrimaryMcAccount } from "$lib/types/global";
-  import { safeExternalUrl } from "$lib/url";
-  import { cn } from "$lib/utils";
-  import { type Icon as IconType } from "@lucide/svelte";
+  import type { LucideIcon } from "@lucide/svelte";
   import BadgeCheck from "@lucide/svelte/icons/badge-check";
   import BookText from "@lucide/svelte/icons/book-text";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -28,6 +15,19 @@
   import type { User } from "better-auth";
   import { getContext, type Snippet } from "svelte";
   import { toast } from "svelte-sonner";
+  import * as Avatar from "#lib/components/ui/avatar";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import * as Empty from "#lib/components/ui/empty";
+  import * as Item from "#lib/components/ui/item";
+  import * as Popover from "#lib/components/ui/popover";
+  import { ScrollArea } from "#lib/components/ui/scroll-area";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { IsHover } from "#lib/hooks/is-hover.svelte.js";
+  import { scopes } from "#lib/scopes";
+  import type { PrimaryMcAccount } from "#lib/types/global";
+  import { safeExternalUrl } from "#lib/url";
+  import { cn } from "#lib/utils";
   import type { PageServerData } from "./$types";
   import { consent } from "./consent.remote";
 
@@ -46,28 +46,32 @@
 
 <div class="@container mx-auto flex max-w-xl flex-col justify-start gap-8 self-center px-2 py-6 md:px-0">
   {#if dataEmpty || data.error}
-    <Empty.Root class="h-full bg-linear-to-b from-muted/50 from-30% to-background">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <CircleX />
-        </Empty.Media>
-        {#if data.error}
-          <Empty.Title>{data.error}</Empty.Title>
-          {#if data.error_description}
-            <Empty.Description>{data.error_description}</Empty.Description>
+    <div class="flex h-full flex-1 flex-col rounded-2xl bg-linear-to-b from-muted/50 from-30% to-background">
+      <Empty.Root class="h-full">
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <CircleX />
+          </Empty.Media>
+          {#if data.error}
+            <Empty.Title>{data.error}</Empty.Title>
+            {#if data.error_description}
+              <Empty.Description>{data.error_description}</Empty.Description>
+            {/if}
+          {:else if dataEmpty}
+            <Empty.Title>No Authorization Request</Empty.Title>
+            <Empty.Description>
+              There is no pending authorization request. If you were redirected here by an application, please try
+              again.
+            </Empty.Description>
           {/if}
-        {:else if dataEmpty}
-          <Empty.Title>No Authorization Request</Empty.Title>
-          <Empty.Description
-            >There is no pending authorization request. If you were redirected here by an application, please try again.</Empty.Description>
+        </Empty.Header>
+        {#if dataEmpty}
+          <Empty.Content>
+            <Button href={resolve("dashboard")} variant="secondary">Go to Dashboard</Button>
+          </Empty.Content>
         {/if}
-      </Empty.Header>
-      {#if dataEmpty}
-        <Empty.Content>
-          <Button href={resolve("/dashboard")} variant="secondary">Go to Dashboard</Button>
-        </Empty.Content>
-      {/if}
-    </Empty.Root>
+      </Empty.Root>
+    </div>
   {:else}
     <Card.Root>
       <Card.Header>
@@ -90,8 +94,8 @@
             <Avatar.Fallback class="rounded-none">{user.name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
           </Avatar.Root>
         </div>
-        <Card.Title class="mt-4 flex items-center justify-center gap-1.5 text-center text-2xl font-bold sm:text-3xl">
-          {oauthClient?.client_name}
+        <Card.Title class="mt-4 flex items-center justify-center gap-1.5 text-center">
+          <span class="text-2xl font-bold sm:text-3xl">{oauthClient?.client_name}</span>
 
           {#if oauthClient?.verified}
             <Popover.Root bind:open={showPopover}>
@@ -112,29 +116,35 @@
             </Popover.Root>
           {/if}
         </Card.Title>
-        <Card.Description class="text-center sm:text-lg">wants to connect to your MC-ID account.</Card.Description>
+        <Card.Description class="text-center">
+          <span class="sm:text-lg">wants to connect to your MC-ID account.</span>
+        </Card.Description>
       </Card.Header>
       <ScrollArea class="h-120 w-full sm:h-full" type="auto">
         <Card.Content class="flex flex-col gap-2">
-          <Item.Group class="rounded-xl border p-4">
-            <p class="text-sm text-muted-foreground">
-              This will allow the developer of {oauthClient?.client_name} to:
-            </p>
-            {#each scopes as scope (scope.value)}
-              {@render scopeItem({
-                canAccess: requestedScopes!.includes(scope.value),
-                description: scope.consentDescription
-              })}
-            {/each}
-          </Item.Group>
-
-          {#if data.requestedClaims?.length}
-            <Item.Group class="rounded-xl border p-4">
-              <p class="text-sm text-muted-foreground">This app also explicitly requests these profile fields:</p>
-              {#each data.requestedClaims as claim (claim)}
-                {@render scopeItem({ canAccess: true, description: claim.replaceAll("_", " ") })}
+          <div class="rounded-xl border p-4">
+            <Item.Group>
+              <p class="text-sm text-muted-foreground">
+                This will allow the developer of {oauthClient?.client_name} to:
+              </p>
+              {#each scopes as scope (scope.value)}
+                {@render scopeItem({
+                  canAccess: requestedScopes!.includes(scope.value),
+                  description: scope.consentDescription
+                })}
               {/each}
             </Item.Group>
+          </div>
+
+          {#if data.requestedClaims?.length}
+            <div class="rounded-xl border p-4">
+              <Item.Group>
+                <p class="text-sm text-muted-foreground">This app also explicitly requests these profile fields:</p>
+                {#each data.requestedClaims as claim (claim)}
+                  {@render scopeItem({ canAccess: true, description: claim.replaceAll("_", " ") })}
+                {/each}
+              </Item.Group>
+            </div>
           {/if}
 
           {#if oauthClient?.description || safeExternalUrl(oauthClient?.client_uri)}
@@ -154,7 +164,9 @@
                     href={safeExternalUrl(oauthClient?.client_uri)}
                     class="underline"
                     target="_blank"
-                    rel="noopener noreferrer">{oauthClient?.client_uri}</a>
+                    rel="noopener noreferrer">
+                    {oauthClient?.client_uri}
+                  </a>
                   <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {/snippet}
                 {@render additionalItem({ IconComponent: Info, description: information })}
@@ -163,8 +175,9 @@
           {/if}
 
           <div class="rounded-xl border p-4">
-            {#snippet redirectNotice()}Once you authorize, you will be redirected <strong>outside of MC-ID</strong
-              >.{/snippet}
+            {#snippet redirectNotice()}Once you authorize, you will be redirected <strong>
+                outside of MC-ID
+              </strong>.{/snippet}
             {@render additionalItem({ IconComponent: ExternalLink, description: redirectNotice })}
             {#snippet policies()}
               The developer of {oauthClient?.client_name}{oauthClient?.client_name?.endsWith("s") ? "'" : "'s"}
@@ -175,7 +188,9 @@
                   href={safeExternalUrl(oauthClient?.policy_uri)}
                   class="underline"
                   target="_blank"
-                  rel="noopener noreferrer">privacy policy</a>
+                  rel="noopener noreferrer">
+                  privacy policy
+                </a>
               {:else}privacy policy{/if}
               and
               {#if safeExternalUrl(oauthClient?.tos_uri)}
@@ -183,7 +198,9 @@
                   href={safeExternalUrl(oauthClient?.tos_uri)}
                   class="underline"
                   target="_blank"
-                  rel="noopener noreferrer">terms of service</a>
+                  rel="noopener noreferrer">
+                  terms of service
+                </a>
               {:else}terms of service{/if}
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
               apply to this application.
@@ -191,21 +208,23 @@
             {@render additionalItem({ IconComponent: Scale, description: policies })}
           </div>
 
-          <Item.Group class="rounded-xl border p-4">
-            <p class="text-sm text-muted-foreground">
-              Apps can <strong><i>never</i></strong> do the following:
-            </p>
-            {@render additionalItem({
-              IconComponent: ChevronRight,
-              description:
-                "Make changes to your MC-ID or Microsoft account (e.g., change your email, password, or other settings) or log into your account"
-            })}
-            {@render additionalItem({
-              IconComponent: ChevronRight,
-              description:
-                "Make changes to your Minecraft profile (e.g., change your skin or other settings) or log into your account"
-            })}
-          </Item.Group>
+          <div class="rounded-xl border p-4">
+            <Item.Group>
+              <p class="text-sm text-muted-foreground">
+                Apps can <strong><i>never</i></strong> do the following:
+              </p>
+              {@render additionalItem({
+                IconComponent: ChevronRight,
+                description:
+                  "Make changes to your MC-ID or Microsoft account (e.g., change your email, password, or other settings) or log into your account"
+              })}
+              {@render additionalItem({
+                IconComponent: ChevronRight,
+                description:
+                  "Make changes to your Minecraft profile (e.g., change your skin or other settings) or log into your account"
+              })}
+            </Item.Group>
+          </div>
         </Card.Content>
       </ScrollArea>
 
@@ -284,22 +303,17 @@
   </Item.Root>
 {/snippet}
 
-{#snippet additionalItem({
-  IconComponent,
-  description
-}: {
-  IconComponent: typeof IconType;
-  description: string | Snippet;
-})}
+{#snippet additionalItem({ IconComponent, description }: { IconComponent: LucideIcon; description: string | Snippet })}
   <Item.Root variant="default" size="sm" class="py-2 opacity-50">
     <Item.Media>
       <IconComponent class="size-5" />
     </Item.Media>
     <Item.Content>
-      <Item.Title
-        ><p>
+      <Item.Title>
+        <p>
           {#if typeof description === "string"}{description}{:else}{@render description()}{/if}
-        </p></Item.Title>
+        </p>
+      </Item.Title>
     </Item.Content>
   </Item.Root>
 {/snippet}

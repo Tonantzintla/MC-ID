@@ -11,7 +11,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon" class="relative size-8 p-0">
+      <Button {...props} variant="ghost" size="icon-sm" class="relative">
         <span class="sr-only">Open menu</span>
         <EllipsisIcon />
       </Button>
@@ -35,6 +35,8 @@
           loading: "Copying user ID...",
           success: "User ID copied to clipboard",
           error: "Failed to copy user ID"
-        })}>Copy user ID</DropdownMenu.Item>
+        })}>
+      Copy user ID
+    </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

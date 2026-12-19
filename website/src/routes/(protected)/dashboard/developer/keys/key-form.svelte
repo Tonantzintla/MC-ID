@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { authClient } from "$lib/auth-client";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { authClient } from "#lib/auth-client";
   import { getApiKeys } from "./apiKeys.remote";
   import { keySchema, type KeySchema } from "./schema";
 
@@ -89,10 +89,7 @@
     </Form.Control>
   </Form.Field>
 
-  <Form.Button
-    disabled={buttonDisabled}
-    class="capitalize transition-all duration-300"
-    variant={buttonDisabled ? "secondary" : "default"}>
+  <Form.Button disabled={buttonDisabled} variant={buttonDisabled ? "secondary" : "default"}>
     {#if !$keySubmitting}
       Create Key
     {:else}

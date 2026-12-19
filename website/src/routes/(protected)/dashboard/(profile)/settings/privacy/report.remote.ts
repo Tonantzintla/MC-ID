@@ -1,9 +1,9 @@
 import { command, getRequestEvent } from "$app/server";
-import { db } from "$lib/server/db";
-import { oauthClientReport, reportReasonEnum } from "$lib/shared/db/schema/reports";
-import { deleteConsent } from "$src/routes/(protected)/dashboard/(profile)/settings/privacy/consented-apps.remote";
 import { error } from "@sveltejs/kit";
 import { z } from "zod/v4-mini";
+import { db } from "#db";
+import { oauthClientReport, reportReasonEnum } from "#lib/shared/db/schema/reports";
+import { deleteConsent } from "#routes/(protected)/dashboard/(profile)/settings/privacy/consented-apps.remote";
 
 const reportReasons = reportReasonEnum.enumValues;
 

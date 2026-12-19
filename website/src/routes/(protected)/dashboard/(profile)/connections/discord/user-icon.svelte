@@ -1,17 +1,15 @@
 <script lang="ts">
   import UserRound from "@lucide/svelte/icons/user-round";
-  import type { OAuth2UserInfo } from "better-auth";
 
   interface props {
     account: {
-      user: OAuth2UserInfo;
       data: Record<string, never>;
     };
     class?: string;
   }
 
   const { class: className = "size-12", account }: props = $props();
-  const { data, user: _user } = $derived(account);
+  const { data } = $derived(account);
 
   let errored = $state(false);
 </script>

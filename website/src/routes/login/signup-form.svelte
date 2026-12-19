@@ -1,7 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { SCORE_NAMING } from "$lib/constants/password-score";
-  import { getOAuthQuery } from "$lib/oauth-query";
   import { Button } from "$ui/button";
   import * as Card from "$ui/card";
   import * as Password from "$ui/extras/password";
@@ -14,7 +12,9 @@
   import { cubicInOut } from "svelte/easing";
   import { fly } from "svelte/transition";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
+  import { SCORE_NAMING } from "#lib/constants/password-score";
+  import { getOAuthQuery } from "#lib/oauth-query";
   import { signupFormSchema, type SignupFormSchema } from "./schema";
 
   const {
@@ -96,8 +96,9 @@
           <Form.Control>
             {#snippet children({ props })}
               <Form.Label for={props.name}>Password</Form.Label>
-              <Form.Description
-                >Your password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.</Form.Description>
+              <Form.Description>
+                Your password must be at least 8 characters long and contain a mix of letters, numbers, and symbols.
+              </Form.Description>
               <Password.Root>
                 <Password.Input {...props} bind:value={$formData["new-password"]}>
                   <Password.ToggleVisibility />
@@ -120,8 +121,9 @@
           <Form.Control>
             {#snippet children({ props })}
               <Form.Label for={props.name}>Confirm Password</Form.Label>
-              <Form.Description
-                >Please re-enter your password to confirm it matches the one you entered above.</Form.Description>
+              <Form.Description>
+                Please re-enter your password to confirm it matches the one you entered above.
+              </Form.Description>
               <Password.Root>
                 <Password.Input {...props} bind:value={$formData["confirm-password"]}>
                   <Password.ToggleVisibility />
@@ -148,8 +150,9 @@
       <Button
         variant="link"
         onclick={handleSignInButtonClick}
-        class="inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100"
-        >Sign in</Button>
+        class="inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100">
+        Sign in
+      </Button>
     </p>
   </Card.Footer>
 </Card.Root>

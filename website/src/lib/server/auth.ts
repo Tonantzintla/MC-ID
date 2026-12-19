@@ -1,12 +1,13 @@
-import { building, dev } from "$app/environment";
+import { building, dev } from "$app/env";
+import {
+  ADDRESS_HEADER,
+  BETTER_AUTH_SECRET,
+  BETTER_AUTH_URL,
+  DISCORD_CLIENT_ID,
+  DISCORD_CLIENT_SECRET
+} from "$app/env/private";
+import { PUBLIC_BASE_URL } from "$app/env/public";
 import { getRequestEvent } from "$app/server";
-import { env as privateEnv } from "$env/dynamic/private";
-import { env as publicEnv } from "$env/dynamic/public";
-import { Scope } from "$lib/scopes";
-import { EmailService } from "$lib/server/email-service";
-import { getAdditionalUserInfo } from "$lib/server/getAdditionalUserInfo";
-import { hashOptions } from "$lib/server/hash-options";
-import { generateRandomSecret } from "$lib/server/secret-generator";
 import { apiKey } from "@better-auth/api-key";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
@@ -18,10 +19,12 @@ import { admin } from "better-auth/plugins/admin";
 import { customSession } from "better-auth/plugins/custom-session";
 import { jwt } from "better-auth/plugins/jwt";
 import { sveltekitCookies } from "better-auth/svelte-kit";
+import { Scope } from "#lib/scopes";
+import { EmailService } from "#lib/server/email-service";
+import { getAdditionalUserInfo } from "#lib/server/getAdditionalUserInfo";
+import { hashOptions } from "#lib/server/hash-options";
+import { generateRandomSecret } from "#lib/server/secret-generator";
 import { db } from "./db";
-
-const { PUBLIC_BASE_URL } = publicEnv;
-const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ADDRESS_HEADER, BETTER_AUTH_SECRET, BETTER_AUTH_URL } = privateEnv;
 
 const BUILD_TIME_AUTH_SECRET = "build-time-placeholder-secret-for-sveltekit-build";
 const BUILD_TIME_BASE_URL = "http://localhost:3000";
@@ -141,6 +144,8 @@ const options = {
       grantTypes: ["authorization_code", "refresh_token"],
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
+      // Lets web clients use http loopback redirects in local development (replaces the old pnpm patch).
+      allowInsecureRedirectUri: (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
       clientPrivileges: async ({ action, user }) => {
         if (!user || action === "configure-client-credentials-scopes") return false;
         if (action !== "create") return true;
@@ -188,13 +193,8 @@ export const auth = betterAuth({
           username: true
         }
       });
-      return {
-        primaryMcAccount,
-        user: {
-          ...user
-        },
-        session
-      };
+
+      return { primaryMcAccount, user: { ...user }, session };
     }, options),
     sveltekitCookies(getRequestEvent)
   ]

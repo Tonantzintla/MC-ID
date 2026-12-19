@@ -1,12 +1,12 @@
 import { command, getRequestEvent, query } from "$app/server";
-import { minecraftKy } from "$lib/customKy";
-import { auth } from "$lib/server/auth";
-import { db } from "$lib/server/db";
-import { minecraftAccount } from "$lib/shared/db/schema";
 import { error, isHttpError } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { z } from "zod/v4-mini";
+import { db } from "#db";
+import { minecraftKy } from "#lib/customKy";
+import { auth } from "#lib/server/auth";
+import { minecraftAccount } from "#lib/shared/db/schema";
 
 export const syncUser = command(z.string(), async (uuid) => {
   const { request, locals } = getRequestEvent();

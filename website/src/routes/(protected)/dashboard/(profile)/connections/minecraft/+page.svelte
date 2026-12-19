@@ -1,14 +1,5 @@
 <script lang="ts">
-  import { invalidateAll } from "$app/navigation";
-  import * as Avatar from "$lib/components/ui/avatar";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import { Input } from "$lib/components/ui/input";
-  import * as InputOTP from "$lib/components/ui/input-otp";
-  import * as Item from "$lib/components/ui/item";
-  import { Label } from "$lib/components/ui/label";
-  import * as Popover from "$lib/components/ui/popover/index.js";
-  import { type PrimaryMcAccount } from "$lib/types/global";
+  import { refreshAll } from "$app/navigation";
   import { CopyButton } from "$ui/extras/copy-button";
   import * as Form from "$ui/form";
   import { Spinner } from "$ui/spinner";
@@ -19,8 +10,17 @@
   import { toast } from "svelte-sonner";
   import { fly } from "svelte/transition";
   import { superForm } from "sveltekit-superforms";
-  import { zod4Client as zodClient } from "sveltekit-superforms/adapters";
+  import { zodClient } from "sveltekit-superforms/adapters/zod4";
   import type { ZodSafeParseResult } from "zod";
+  import * as Avatar from "#lib/components/ui/avatar";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import { Input } from "#lib/components/ui/input";
+  import * as InputOTP from "#lib/components/ui/input-otp";
+  import * as Item from "#lib/components/ui/item";
+  import { Label } from "#lib/components/ui/label";
+  import * as Popover from "#lib/components/ui/popover";
+  import { type PrimaryMcAccount } from "#lib/types/global";
   import type { PageServerData } from "./$types";
   import { makePrimary, minecraftAccounts, requestCode, unlinkAccount } from "./minecraft.remote";
   import { requestCodeFormSchema, username } from "./schema";
@@ -88,7 +88,7 @@
       const result = await unlinkAccount({ uuid });
       if (result.success) {
         toast.success("Minecraft account unlinked successfully!", { id: toastId });
-        invalidateAll();
+        refreshAll();
       } else {
         toast.error(result.message ?? "Failed to unlink Minecraft account.", { id: toastId });
       }
@@ -107,7 +107,7 @@
 
       if (result.success) {
         toast.success(result.message ?? "Successfully set Minecraft account as primary!", { id: toastId });
-        invalidateAll();
+        refreshAll();
       } else {
         toast.error(result.message ?? "Failed to set Minecraft account as primary.", { id: toastId });
       }
@@ -156,14 +156,14 @@
     <div class="col-1 row-1 space-y-2" in:fly={{ x: "100%" }} out:fly={{ x: "-100%" }}>
       <Card.Header>
         <Card.Title>Enter Code</Card.Title>
-        <Card.Description class="space-y-1">
-          <p>
+        <Card.Description>
+          <p class="mb-1">
             Start Minecraft and connect to
             <CopyButton
               text="auth.mc-id.com"
               variant="ghost"
               size="sm"
-              class="inline-flex h-auto flex-row-reverse overflow-visible px-0 text-muted-foreground hover:text-foreground dark:hover:bg-transparent">
+              class="inline-flex h-auto flex-row-reverse overflow-visible px-0 text-muted-foreground dark:hover:bg-transparent">
               <div class="rounded-sm bg-accent p-0.5 font-mono">auth.mc-id.com</div>
             </CopyButton>
           </p>
@@ -195,7 +195,7 @@
                 $formData.username = "";
                 form.reset();
                 step = "request";
-                invalidateAll();
+                refreshAll();
               } else {
                 toast.error(result.data.error ?? "Failed to verify code.");
               }
@@ -219,7 +219,7 @@
                         <InputOTP.Slot class="size-12 text-2xl sm:size-16 sm:text-4xl" {cell} />
                       {/each}
                     </InputOTP.Group>
-                    <InputOTP.Separator class="opacity-50">-</InputOTP.Separator>
+                    <InputOTP.Separator><span class="opacity-50">-</span></InputOTP.Separator>
                     <InputOTP.Group>
                       {#each cells.slice(3, 6) as cell, index (index)}
                         <InputOTP.Slot class="size-12 text-2xl sm:size-16 sm:text-4xl" {cell} />
@@ -287,23 +287,25 @@
           {account.username.slice(0, 2).toUpperCase()}
         </Avatar.Fallback>
       </Avatar.Root>
-      <Avatar.Root class="absolute -z-10 size-16 rounded-none opacity-80 blur-2xl after:rounded-none after:border-0">
-        <Avatar.Image src="https://nmsr.nickac.dev/face/{account.uuid}" alt={account.username} class="rounded-none" />
-        <Avatar.Fallback class="rounded-none">
-          {account.username.slice(0, 2).toUpperCase()}
-        </Avatar.Fallback>
-      </Avatar.Root>
+      <div class="absolute -z-10 opacity-80 blur-2xl">
+        <Avatar.Root class="size-16 rounded-none after:rounded-none after:border-0">
+          <Avatar.Image src="https://nmsr.nickac.dev/face/{account.uuid}" alt={account.username} class="rounded-none" />
+          <Avatar.Fallback class="rounded-none">
+            {account.username.slice(0, 2).toUpperCase()}
+          </Avatar.Fallback>
+        </Avatar.Root>
+      </div>
     </Item.Media>
     <Item.Content>
-      <Item.Title class="text-lg">
-        {account.username}
+      <Item.Title>
+        <span class="text-lg leading-snug">{account.username}</span>
       </Item.Title>
       <Item.Description class="flex flex-row items-center gap-0">
         <CopyButton
           text={account.uuid}
           variant="ghost"
           size="sm"
-          class="h-auto flex-row-reverse overflow-visible px-0 text-muted-foreground hover:text-foreground dark:hover:bg-transparent">
+          class="h-auto flex-row-reverse overflow-visible px-0 text-muted-foreground dark:hover:bg-transparent">
           <div class="rounded-sm bg-popover p-0.5 font-mono">{account.uuid}</div>
         </CopyButton>
       </Item.Description>
@@ -346,7 +348,7 @@
               <Button variant="outline" size="sm" {...props}>
                 <Crown
                   data-primary={account.primary}
-                  class=" data-[primary=true]:fill-yellow-300 data-[primary=true]:text-yellow-300" />
+                  class="data-[primary=true]:fill-gold data-[primary=true]:text-gold" />
               </Button>
             {/snippet}
           </Popover.Trigger>
@@ -363,7 +365,7 @@
                 onclick={async () => await handleMakePrimary(account.uuid)}>
                 Make Primary <Crown
                   data-primary={account.primary}
-                  class="data-[primary=true]:fill-yellow-300 data-[primary=true]:text-yellow-300" />
+                  class="data-[primary=true]:fill-gold data-[primary=true]:text-gold" />
               </Button>
             {/if}
           </Popover.Content>
