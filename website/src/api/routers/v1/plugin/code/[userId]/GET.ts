@@ -20,12 +20,12 @@ const PluginCodeParams = z
 
 const PluginCodeOutput = z
   .object({
-    code: z.string().describe("6-digit verification code formatted with space (e.g., '123 456')")
+    code: z.string().describe("6-digit verification code (e.g., '123456'). The plugin shows it as '123 456'.")
   })
   .meta({
     title: "Plugin Code Output",
     description: "Response schema for plugin code retrieval",
-    examples: [{ code: "123 456" }]
+    examples: [{ code: "123456" }]
   });
 
 const description = `
@@ -97,12 +97,15 @@ export const getCode = base
         // If the code is null (pending), generate a new one
         if (!code) {
           code = await generateSixDigitCode();
-
-          // Update the code in the database
-          await db.update(verificationCodes).set({ code }).where(eq(verificationCodes.id, codeRecord.id));
-
           logger.info("Generated new code for pending request", { userId: input.userId });
         }
+
+        // The player sees one code, so give it to every active request for this player:
+        // otherwise only the newest app's row matches and other apps' verify calls fail.
+        await db
+          .update(verificationCodes)
+          .set({ code })
+          .where(and(eq(verificationCodes.mcuserId, user.id), gte(verificationCodes.expiration, new Date())));
 
         logger.apiResponse(resolved, "GET", 200, duration, {
           userId: input.userId,
