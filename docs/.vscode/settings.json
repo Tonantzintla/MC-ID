@@ -1,7 +1,7 @@
 {
   "editor.tabSize": 2,
   "editor.detectIndentation": false,
-  "editor.defaultFormatter": "prettier.prettier-vscode",
+  "editor.defaultFormatter": "oxc.oxc-vscode",
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "always",
@@ -24,7 +24,7 @@
     "typescript": "typescript",
     "svelte": "html"
   },
-  "javascript.updateImportsOnFileMove.enabled": "prompt",
-  "typescript.updateImportsOnFileMove.enabled": "prompt",
-  "eslint.validate": ["javascript", "typescript", "svelte"]
+  "js/ts.updateImportsOnFileMove.enabled": "prompt",
+  "eslint.validate": ["javascript", "typescript", "svelte"],
+  "oxc.fmt.configPath": ".oxfmtrc.json"
 }

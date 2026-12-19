@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "useTabs": false,
+  "tabWidth": 2,
+  "singleQuote": false,
+  "trailingComma": "none",
+  "bracketSameLine": true,
+  "sortPackageJson": true,
+  "printWidth": 120,
+  "sortImports": {
+    "newlinesBetween": false
+  },
+  "jsdoc": true,
+  "sortTailwindcss": {
+    "stylesheet": "src/styles/global.css",
+    "functions": ["cn", "payload"],
+    "attributes": ["class", "class:*", "class:name", "class:list", "payload", "/.*Classes/"],
+    "preserveWhitespace": false
+  },
+  "astro": {},
+  "ignorePatterns": [
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+    "/static/",
+    ".changeset/",
+    "/drizzle/",
+    ".agents/skills/**",
+    "*.mdx",
+    ".claude/settings.local.json"
+  ]
+}

@@ -6,14 +6,14 @@ Documentation site for MC-ID, built with Astro and Starlight.
 
 Run these from the `docs/` directory.
 
-| Command | Action |
-| :-- | :-- |
-| `pnpm install` | Install dependencies |
-| `pnpm dev` | Start the local docs server |
-| `pnpm build` | Build the static site into `dist/` |
-| `pnpm preview` | Preview the built site locally |
-| `pnpm format` | Format docs files with Prettier |
-| `pnpm lint` | Check docs formatting |
+| Command        | Action                             |
+| :------------- | :--------------------------------- |
+| `pnpm install` | Install dependencies               |
+| `pnpm dev`     | Start the local docs server        |
+| `pnpm build`   | Build the static site into `dist/` |
+| `pnpm preview` | Preview the built site locally     |
+| `pnpm format`  | Format docs files with Prettier    |
+| `pnpm lint`    | Check docs formatting              |
 
 ## Cloudflare Pages
 

@@ -1,5 +1,4 @@
 // @ts-check
-import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
@@ -31,7 +30,11 @@ export default defineConfig({
         {
           label: "Advanced",
           items: [
-            { label: "Headless Flow", slug: "advanced/headless-flow", badge: { text: "Discouraged", variant: "caution" } },
+            {
+              label: "Headless Flow",
+              slug: "advanced/headless-flow",
+              badge: { text: "Discouraged", variant: "caution" }
+            },
             { label: "Manual OIDC", slug: "advanced/manual-oidc" }
           ],
           collapsed: true
@@ -58,8 +61,7 @@ export default defineConfig({
       },
       customCss: ["./src/styles/global.css"],
       plugins: []
-    }),
-    sitemap()
+    })
   ],
   vite: {
     plugins: [tailwindcss()]
