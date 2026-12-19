@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { cn } from "$lib/utils.js";
   import { usePasswordStrength } from "$ui/extras/password/password.svelte.js";
-  import type { PasswordStrengthProps } from "$ui/extras/password/types.js";
+  import type { PasswordStrengthProps } from "$ui/extras/password/types";
   import { Meter } from "bits-ui";
   import { box } from "svelte-toolbelt";
   import { tv } from "tailwind-variants";
+  import { cn } from "#lib/utils";
 
   let { strength = $bindable(), class: className }: PasswordStrengthProps = $props();
 

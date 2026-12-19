@@ -20,12 +20,12 @@
 <script lang="ts">
   import Button from "$components/button.svelte";
   import { UseClipboard } from "$hooks/extras/use-clipboard.svelte";
-  import { cn } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import XIcon from "@lucide/svelte/icons/x";
   import { mergeProps } from "bits-ui";
   import { scale } from "svelte/transition";
+  import { cn } from "#lib/utils";
 
   let {
     ref = $bindable(null),

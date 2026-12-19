@@ -1,13 +1,14 @@
-<script lang="ts" generics="TData">
+<script lang="ts" generics="TData extends RowData">
   import { Button } from "$ui/button";
   import * as Select from "$ui/select";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import ChevronsLeftIcon from "@lucide/svelte/icons/chevrons-left";
   import ChevronsRightIcon from "@lucide/svelte/icons/chevrons-right";
-  import type { Table as TableType } from "@tanstack/table-core";
+  import type { RowData, Table as TableType } from "@tanstack/svelte-table";
+  import type { DataTableFeatures } from "./features";
 
-  const { table }: { table: TableType<TData> } = $props();
+  const { table }: { table: TableType<DataTableFeatures, TData> } = $props();
 </script>
 
 <div class="flex items-center justify-between px-2">
@@ -21,12 +22,12 @@
       <Select.Root
         allowDeselect={false}
         type="single"
-        value={`${table.getState().pagination.pageSize}`}
+        value={`${table.atoms.pagination.get().pageSize}`}
         onValueChange={(value) => {
           table.setPageSize(Number(value));
         }}>
         <Select.Trigger class="w-17.5">
-          {String(table.getState().pagination.pageSize)}
+          {String(table.atoms.pagination.get().pageSize)}
         </Select.Trigger>
         <Select.Content side="top">
           {#each [10, 20, 30, 40, 50] as pageSize (pageSize)}
@@ -38,29 +39,41 @@
       </Select.Root>
     </div>
     <div class="flex w-25 items-center justify-center text-sm font-medium">
-      Page {table.getState().pagination.pageIndex + 1} of
+      Page {table.atoms.pagination.get().pageIndex + 1} of
       {table.getPageCount()}
     </div>
     <div class="flex items-center space-x-2">
       <Button
         variant="outline"
-        class="hidden p-0 lg:flex"
+        size="icon"
+        class="hidden w-auto lg:flex"
         onclick={() => table.setPageIndex(0)}
         disabled={!table.getCanPreviousPage()}>
         <span class="sr-only">Go to first page</span>
         <ChevronsLeftIcon />
       </Button>
-      <Button variant="outline" class="p-0" onclick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+      <Button
+        variant="outline"
+        size="icon"
+        class="w-auto"
+        onclick={() => table.previousPage()}
+        disabled={!table.getCanPreviousPage()}>
         <span class="sr-only">Go to previous page</span>
         <ChevronLeftIcon />
       </Button>
-      <Button variant="outline" class="p-0" onclick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+      <Button
+        variant="outline"
+        size="icon"
+        class="w-auto"
+        onclick={() => table.nextPage()}
+        disabled={!table.getCanNextPage()}>
         <span class="sr-only">Go to next page</span>
         <ChevronRightIcon />
       </Button>
       <Button
         variant="outline"
-        class="hidden p-0 lg:flex"
+        size="icon"
+        class="hidden w-auto lg:flex"
         onclick={() => table.setPageIndex(table.getPageCount() - 1)}
         disabled={!table.getCanNextPage()}>
         <span class="sr-only">Go to last page</span>

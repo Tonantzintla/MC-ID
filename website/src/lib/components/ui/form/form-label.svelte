@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Label } from "$ui/label/index.js";
+  import { Label } from "$ui/label";
   import { cn, type WithoutChild } from "$utils.js";
   import * as FormPrimitive from "formsnap";
 

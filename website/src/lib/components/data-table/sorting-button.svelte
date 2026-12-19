@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { cn } from "$lib/utils";
   import { Button } from "$ui/button";
   import * as DropdownMenu from "$ui/dropdown-menu";
-  import { EyeOffIcon, type Icon as IconType } from "@lucide/svelte";
+  import { EyeOffIcon, type LucideIcon } from "@lucide/svelte";
   import ArrowDown01 from "@lucide/svelte/icons/arrow-down-0-1";
   import ArrowDown10 from "@lucide/svelte/icons/arrow-down-1-0";
   import ArrowDownAZ from "@lucide/svelte/icons/arrow-down-a-z";
@@ -10,25 +9,29 @@
   import CalendarArrowDown from "@lucide/svelte/icons/calendar-arrow-down";
   import CalendarArrowUp from "@lucide/svelte/icons/calendar-arrow-up";
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
-  import { type Column } from "@tanstack/table-core";
+  import type { Column, RowData } from "@tanstack/svelte-table";
   import type { HTMLAttributes } from "svelte/elements";
+  import { cn } from "#lib/utils";
+  import type { DataTableFeatures } from "./features";
 
   type Props = {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    column: Column<any, any>;
+    // Only the methods used here, so columns of any row type can be passed (Column is invariant in TData).
+    column: Pick<
+      Column<DataTableFeatures, RowData>,
+      "getCanSort" | "getIsSorted" | "toggleSorting" | "getCanHide" | "toggleVisibility"
+    >;
     title: string;
     datatype?: "string" | "number" | "date";
   } & HTMLAttributes<HTMLDivElement>;
 
   const { column, title, class: className, datatype = "string", ...restProps }: Props = $props();
 
-  // Get the right icon based on datatype so the template is cleaner
-  const SortIcon = $derived.by<Record<"asc" | "desc", typeof IconType>>(() => {
-    return {
-      asc: datatype === "string" ? ArrowDownAZ : datatype === "number" ? ArrowDown01 : CalendarArrowUp,
-      desc: datatype === "string" ? ArrowDownZA : datatype === "number" ? ArrowDown10 : CalendarArrowDown
-    };
-  });
+  const sortIcons: Record<NonNullable<Props["datatype"]>, Record<"asc" | "desc", LucideIcon>> = {
+    string: { asc: ArrowDownAZ, desc: ArrowDownZA },
+    number: { asc: ArrowDown01, desc: ArrowDown10 },
+    date: { asc: CalendarArrowUp, desc: CalendarArrowDown }
+  };
+  const SortIcon = $derived(sortIcons[datatype]);
 </script>
 
 {#if !column?.getCanSort()}

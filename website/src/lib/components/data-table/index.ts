@@ -5,3 +5,4 @@ export { default as DataTablePagination } from "./pagination.svelte";
 export { default as DataTableSortingButton } from "./sorting-button.svelte";
 export { default as DataTable } from "./table.svelte";
 export { default as DataTableViewOptions } from "./view-options.svelte";
+export { features, type DataTableFeatures } from "./features";

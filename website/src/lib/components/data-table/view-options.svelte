@@ -1,21 +1,21 @@
-<script lang="ts" generics="TData">
-  import { buttonVariants } from "$ui/button";
+<script lang="ts" generics="TData extends RowData">
+  import { Button } from "$ui/button";
   import * as DropdownMenu from "$ui/dropdown-menu";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
-  import type { Table } from "@tanstack/table-core";
+  import type { RowData, Table } from "@tanstack/svelte-table";
+  import type { DataTableFeatures } from "./features";
 
-  let { table }: { table: Table<TData> } = $props();
+  let { table }: { table: Table<DataTableFeatures, TData> } = $props();
 </script>
 
 <DropdownMenu.Root>
-  <DropdownMenu.Trigger
-    class={buttonVariants({
-      variant: "outline",
-      size: "sm",
-      class: "ms-auto hidden h-8 lg:flex"
-    })}>
-    <Settings2Icon />
-    View
+  <DropdownMenu.Trigger>
+    {#snippet child({ props })}
+      <Button {...props} variant="outline" size="sm" class="ms-auto hidden lg:flex">
+        <Settings2Icon />
+        View
+      </Button>
+    {/snippet}
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>
     <DropdownMenu.Group>
@@ -24,10 +24,8 @@
       {#each table
         .getAllColumns()
         .filter((col) => typeof col.accessorFn !== "undefined" && col.getCanHide()) as column (column)}
-        <DropdownMenu.CheckboxItem
-          bind:checked={() => column.getIsVisible(), (v) => column.toggleVisibility(!!v)}
-          class="capitalize">
-          {column.id}
+        <DropdownMenu.CheckboxItem bind:checked={() => column.getIsVisible(), (v) => column.toggleVisibility(!!v)}>
+          <span class="capitalize">{column.id}</span>
         </DropdownMenu.CheckboxItem>
       {/each}
     </DropdownMenu.Group>

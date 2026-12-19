@@ -5,8 +5,7 @@
   ];
 </script>
 
-<script lang="ts" generics="TData, TValue">
-  import { cn } from "$lib/utils.js";
+<script lang="ts" generics="TData extends RowData, TValue extends CellData">
   import { Badge } from "$ui/badge";
   import { Button } from "$ui/button";
   import * as Command from "$ui/command";
@@ -14,16 +13,18 @@
   import { Separator } from "$ui/separator";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CirclePlusIcon from "@lucide/svelte/icons/circle-plus";
-  import type { Column } from "@tanstack/table-core";
+  import type { CellData, Column, RowData } from "@tanstack/svelte-table";
   import type { Component } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+  import { cn } from "#lib/utils";
+  import type { DataTableFeatures } from "./features";
 
   const {
     column,
     title,
     options
   }: {
-    column: Column<TData, TValue>;
+    column: Column<DataTableFeatures, TData, TValue>;
     title: string;
     options: {
       label: string;
@@ -44,18 +45,18 @@
         {title}
         {#if selectedValues.size > 0}
           <Separator orientation="vertical" class="mx-2 h-4" />
-          <Badge variant="secondary" class="rounded-sm px-1 font-normal lg:hidden">
-            {selectedValues.size}
+          <Badge variant="secondary" class="rounded-sm px-1 lg:hidden">
+            <span class="font-normal">{selectedValues.size}</span>
           </Badge>
           <div class="hidden space-x-1 lg:flex">
             {#if selectedValues.size > 2}
-              <Badge variant="secondary" class="rounded-sm px-1 font-normal">
-                {selectedValues.size} selected
+              <Badge variant="secondary" class="rounded-sm px-1">
+                <span class="font-normal">{selectedValues.size} selected</span>
               </Badge>
             {:else}
               {#each options.filter((opt) => selectedValues.has(opt.value)) as option (option)}
-                <Badge variant="secondary" class="rounded-sm px-1 font-normal">
-                  {option.label}
+                <Badge variant="secondary" class="rounded-sm px-1">
+                  <span class="font-normal">{option.label}</span>
                 </Badge>
               {/each}
             {/if}
@@ -106,8 +107,9 @@
         {#if selectedValues.size > 0}
           <Command.Separator />
           <Command.Group>
-            <Command.Item onSelect={() => column?.setFilterValue(undefined)} class="justify-center text-center"
-              >Clear filters</Command.Item>
+            <Command.Item onSelect={() => column?.setFilterValue(undefined)} class="justify-center text-center">
+              Clear filters
+            </Command.Item>
           </Command.Group>
         {/if}
       </Command.List>
