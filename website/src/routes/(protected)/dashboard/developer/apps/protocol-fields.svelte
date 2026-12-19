@@ -18,9 +18,9 @@
     { value: "native", label: "Native application" }
   ];
   const authMethods = [
-    { value: "client_secret_basic", label: "Client secret — HTTP Basic" },
-    { value: "client_secret_post", label: "Client secret — POST body" },
-    { value: "none", label: "Public client — no secret" },
+    { value: "client_secret_basic", label: "Client secret (HTTP Basic)" },
+    { value: "client_secret_post", label: "Client secret (POST body)" },
+    { value: "none", label: "Public client (no secret)" },
     { value: "private_key_jwt", label: "Private key JWT" }
   ];
   const selectedApplicationType = $derived(
