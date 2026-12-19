@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1
+
+### Patch Changes
+
+- [#23](https://github.com/Tonantzintla/MC-ID/pull/23) [`a634963`](https://github.com/Tonantzintla/MC-ID/commit/a634963d32178e3b170699b6b86f635e561e14fa) Thanks [@DarthGigi](https://github.com/DarthGigi)! - Skip the release step when the current version is already published, so pushes to main without changesets no longer fail the Release Plugin workflow.
+
 ## 4.0.0
 
 ### Major Changes
