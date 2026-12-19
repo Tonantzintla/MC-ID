@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "$ui/button";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import SkinViewer, { randomSkin } from "./skin-viewer.svelte";
 
   const skin = randomSkin();
@@ -13,15 +14,24 @@
   <div class="header-scrim pointer-events-none absolute inset-x-0 top-0 h-40 md:h-56"></div>
 
   <div class="flex flex-col items-center px-6 pb-28 text-center md:pointer-events-none md:h-full md:justify-end">
-    <h1 class="text-6xl font-black md:text-7xl">MC-ID</h1>
+    <h1 class="text-5xl font-black text-balance md:text-7xl">Sign in with Minecraft</h1>
     <p class="mt-4 max-w-xl text-lg text-balance">
-      Most secure way to login with your Minecraft account, built with users and developers in mind.
+      Prove you own your Minecraft account by joining a server and typing a code. Sites that use MC-ID never see your
+      password or your Microsoft login.
     </p>
     <div class="mt-8 flex flex-col items-center gap-2 sm:flex-row md:pointer-events-auto">
-      <Button href="/dashboard" size="lg">Get Started</Button>
-      <Button href="#developers" size="lg" variant="outline">For Developers</Button>
+      <Button href="/dashboard" size="lg">Create your account</Button>
+      <Button href="#developers" size="lg" variant="outline">Add it to your app</Button>
     </div>
   </div>
+
+  <!-- Hidden on phones: the hero is taller than the screen there, so the cue would sit below the fold. -->
+  <a
+    href="#users"
+    aria-label="Scroll to the next section"
+    class="scroll-cue absolute inset-x-0 bottom-3 mx-auto hidden size-11 items-center justify-center rounded-full border bg-background/60 text-foreground backdrop-blur-sm transition-colors hover:bg-accent active:scale-95 md:flex">
+    <ChevronDown class="size-5" aria-hidden="true" />
+  </a>
 </section>
 
 <style>
@@ -40,6 +50,18 @@
       rgb(0 0 0 / 0.03) 96%,
       transparent 100%
     );
+  }
+
+  /* Three bobs after load, then still: enough to catch the eye without moving forever. */
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-cue {
+      animation: bob 1.6s ease-in-out 1s 3;
+    }
+  }
+  @keyframes bob {
+    50% {
+      translate: 0 6px;
+    }
   }
 
   .header-scrim {

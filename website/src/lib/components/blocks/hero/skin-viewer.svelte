@@ -73,7 +73,7 @@
 
 <div bind:this={container} class={cn("relative overflow-hidden", className)}>
   {#if !viewer}
-    <div class="absolute inset-0 animate-pulse bg-accent"></div>
+    <div class="absolute inset-0"></div>
   {/if}
   <canvas bind:this={canvas} class="absolute inset-0 size-full cursor-grab active:cursor-grabbing"></canvas>
 </div>
