@@ -28,7 +28,6 @@
     ".changeset/",
     "/drizzle/",
     ".agents/skills/**",
-    "*.mdx",
     ".claude/settings.local.json"
   ]
 }
