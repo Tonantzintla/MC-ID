@@ -1,15 +1,22 @@
 ---
-title: Better-Auth
-description: Integrating MC-ID with better-auth.
+title: Better Auth
+description: Add Sign in with MC-ID to a Better Auth application.
 ---
 
-import { Aside, Code, LinkButton } from "@astrojs/starlight/components";
+import { Code, LinkButton } from "@astrojs/starlight/components";
 
-# Better-Auth Integration
+This guide adds MC-ID as an OpenID Connect provider to a Better Auth application using the `genericOAuth` plugin. It targets `better-auth` 1.7.x; the code below was checked against 1.7.30.
 
-MC-ID is built using `better-auth` and is fully compatible with it. This guide shows how to add MC-ID as an identity provider in your better-auth application.
+## Registering an App
 
-<Aside type="tip">Set `pkce: true` so the `genericOAuth` plugin generates the verifier and S256 challenge required by MC-ID.</Aside>
+Create an app in [Developer Apps](https://mc-id.com/dashboard/developer/apps). You need a verified MC-ID email to create one.
+
+1. Add the redirect URI. Better Auth handles the callback at `<base URL>/api/auth/callback/<providerId>`, so with the provider ID `mc-id` used below, register for example `https://example.com/api/auth/callback/mc-id` (and `http://localhost:3000/api/auth/callback/mc-id` for local development). The URI sent by Better Auth must match a registered URI exactly, including scheme, port, and trailing slash.
+2. Enable the `email` scope. New apps only have `openid` and `profile`, and Better Auth needs an email address to create a user. Enable `connections` if you need linked accounts like Discord, and `offline_access` (together with the refresh-token grant) if you need refresh tokens.
+3. Keep the default token endpoint authentication method, `client_secret_basic`, unless you have a reason to change it. The method in your Better Auth config must match the registered one.
+4. Copy the client ID and client secret. The secret is shown once. If you lose it, reset it from the app's edit page.
+
+Requesting a scope that is not enabled on the app fails with `invalid_scope`.
 
 ## Installation
 
@@ -17,7 +24,7 @@ MC-ID is built using `better-auth` and is fully compatible with it. This guide s
 
 ## Configuration
 
-Use the `genericOAuth` plugin to add MC-ID as a provider:
+Add MC-ID with the `genericOAuth` plugin:
 
 <Code code={`import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
@@ -29,80 +36,119 @@ export const auth = betterAuth({
       config: [
         {
           providerId: "mc-id",
+          name: "MC-ID",
           clientId: process.env.MCID_CLIENT_ID!,
           clientSecret: process.env.MCID_CLIENT_SECRET!,
           discoveryUrl: "https://mc-id.com/.well-known/openid-configuration",
-          pkce: true,
           tokenEndpointAuth: { method: "client_secret_basic" },
-          scopes: ["openid", "profile", "email", "connections"],
-        }
-      ]
-    })
-  ]
+          scopes: ["openid", "profile", "email"],
+        },
+      ],
+    }),
+  ],
 });`} lang="typescript" />
 
-<Aside type="note">The `openid` scope is required for OIDC compliance. The plugin uses the discovery URL to automatically configure the authorization, token, and userinfo endpoints.</Aside>
+The plugin reads the authorization, token, UserInfo, and JWKS endpoints from the discovery URL. It also handles the parts MC-ID requires by default:
 
-The token authentication method must match the method selected when registering your app. Use `client_secret_post` instead if you selected credentials in the POST body. Public browser/native apps use `none` and must not contain a client secret; applications using `private_key_jwt` sign assertions with their own private key.
+- **PKCE:** `pkce` defaults to `true`, so the plugin sends an S256 code challenge.
+- **ID token verification:** the ID token is verified against MC-ID's JWKS (signature, issuer, audience, and the EdDSA algorithm advertised in discovery).
+- **Nonce:** the plugin sends a nonce and rejects an ID token that does not return it.
 
-## Registering an App
+If you registered `client_secret_post`, use `tokenEndpointAuth: { method: "client_secret_post" }`. For a public client (token endpoint authentication `none`), remove `clientSecret` and set `tokenEndpointAuth: { method: "none" }`; Better Auth throws at startup if you combine a secret with `none`.
 
-Create an app in [Developer Apps](https://mc-id.com/dashboard/developer/apps). Choose web or native redirect behavior independently from client authentication. Native apps may use loopback callbacks or reverse-domain custom schemes; the server validates every redirect URI.
+MC-ID also supports `private_key_jwt` client authentication. See [Scopes, claims and endpoints](/reference/scopes-and-claims/) for the details.
 
-The client ID and any generated secret appear after creation. Copy the secret immediately: it cannot be retrieved later. The app's edit page provides discovery endpoints and a configuration example matching its authentication method.
+## Sign In
 
-The authorization-code grant and S256 PKCE are required. Enable the refresh-token grant and allow `offline_access` if your app needs refresh tokens, then include `offline_access` in authorization requests. Scopes are capabilities, not automatic user consent.
+The plugin registers MC-ID as a regular social provider, so the client needs no extra plugin. Start the flow with `signIn.social`:
 
-Register post-logout redirect URIs before using RP-initiated logout. An MC-ID administrator must separately enable end-session support. Back-channel logout requires a public HTTPS endpoint accepting signed logout tokens. DPoP requires a compatible client that supplies proof-of-possession headers.
+<Code code={`import { createAuthClient } from "better-auth/client";
 
-Authentication method and public key source are fixed at registration in the installed provider version. A JWKS URL can serve rotated keys, but its HTTPS origin must already be trusted by the operator. Never submit private keys.
+const authClient = createAuthClient();
 
-Dynamic registration, device authorization, client-credentials grants and pairwise subjects are not enabled in this deployment. Verification labels and consent bypass are administrator-managed.
+await authClient.signIn.social({
+provider: "mc-id",
+callbackURL: "/dashboard",
+});`} lang="typescript" />
+
+Use the same `provider` value as `providerId` in the server config.
+
+## UserInfo Response
+
+MC-ID's ID token only contains protocol claims (`sub`, `iss`, `aud`, `exp`, `iat`, `auth_time`, `nonce`). Profile data comes from the UserInfo endpoint, which the plugin calls after the token exchange. A response for `openid profile email connections` looks like this:
+
+<Code
+  code={`{
+  "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
+  "name": "Notch",
+  "picture": "https://example.com/avatar.png",
+  "email": "user@example.com",
+  "email_verified": true,
+  "accounts": [
+    {
+      "uuid": "069a79f444e94726a5befca90e38aaf5",
+      "primary": true,
+      "username": "Notch"
+    }
+  ],
+  "connections": [
+    {
+      "providerId": "discord",
+      "accountId": "123456789012345678"
+    }
+  ]
+}`}
+  lang="json"
+/>
+
+- `profile` returns `name` (the MC-ID display name, not the Minecraft username), `picture`, `given_name`, `family_name`, and `accounts`. `accounts` lists the user's Minecraft accounts and can be `[]`; `accounts[].username` is the Minecraft username.
+- `email` returns `email` and `email_verified`.
+- `connections` returns linked external accounts such as Discord. Minecraft accounts are not in this list.
+
+The plugin maps `email`, `email_verified`, `name`, and `picture` to the Better Auth user's `email`, `emailVerified`, `name`, and `image`. The account is keyed by `sub`. Everything else is dropped unless you map it.
+
+### Keeping Minecraft Accounts
+
+To store `accounts` on the user, declare an additional user field and fill it in `mapProfileToUser`:
+
+<Code
+  code={`export const auth = betterAuth({
+  user: {
+    additionalFields: {
+      minecraftAccounts: { type: "json", required: false },
+    },
+  },
+  plugins: [
+    genericOAuth({
+      config: [
+        {
+          providerId: "mc-id",
+          // ... the config from above
+          mapProfileToUser: (profile) => ({
+            minecraftAccounts: Array.isArray(profile.accounts) ? profile.accounts : [],
+          }),
+          overrideUserInfo: true,
+        },
+      ],
+    }),
+  ],
+});`}
+  lang="typescript"
+/>
+
+Run your database migration after adding the field. `overrideUserInfo: true` updates the user's name, image, and mapped fields on every sign-in, so changes in MC-ID reach your app. Do not set `input: false` on the field: Better Auth skips provider profile values for fields that do not accept input.
 
 ## Available Scopes
 
-<LinkButton href="/advanced/manual-oidc/#scopes" variant="minimal" size="sm" icon="right-arrow" class="underline">
-  See MC-ID Scopes
+<LinkButton
+  href="/reference/scopes-and-claims/#scopes"
+  variant="minimal"
+  size="sm"
+  icon="right-arrow"
+  class="underline">
+  See MC-ID scopes
 </LinkButton>
 
-## Client-Side Usage
+## Troubleshooting
 
-Once configured, you can trigger the MC-ID login flow:
-
-<Code code={`
-import { createAuthClient } from "better-auth/client";
-import { genericOAuthClient } from "better-auth/client/plugins";
-
-const authClient = createAuthClient({ plugins: [genericOAuthClient()] });
-
-await authClient.signIn.oauth2({ providerId: "mc-id", callbackURL: "/dashboard" });
-`} lang="typescript" />
-
-## User Data
-
-After authentication, the user object will include the claims from the userinfo endpoint based on the scopes you requested:
-
-<Code
-  code={`
-  {
-    "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
-    "name": "Notch",
-    "email": "user@example.com",
-    "email_verified": true,
-    "accounts": [
-      {
-        "uuid": "069a79f444e94726a5befca90e38aaf5",
-        "primary": true,
-        "username": "Notch"
-      }
-    ],
-    "connections": [
-      {
-        "providerId": "discord",
-        "accountId": "123456789012345678"
-      }
-    ]
-  }
-`}
-  lang="json"
-/>
+For errors like `invalid_scope`, `invalid_client`, or a redirect URI mismatch, see [Troubleshooting](/reference/troubleshooting/).

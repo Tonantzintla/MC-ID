@@ -1,14 +1,14 @@
 ---
-title: Welcome to the MC-ID Documentation
-description: MC-ID is an open-source Minecraft identity provider that allows developers to authenticate users with their Minecraft accounts using the OpenID Connect protocol.
+title: MC-ID Documentation
+description: MC-ID is an open-source identity provider that lets users sign in to your app with their Minecraft account.
 template: splash
 hero:
-  tagline: MC-ID
+  tagline: Sign in with Minecraft for your app
   image:
     dark: ../../assets/MC-ID.svg
     light: ../../assets/MC-ID-BG.svg
   actions:
-    - text: Get Started
+    - text: Get started
       link: /getting-started/introduction/
       icon: right-arrow
     - text: View on GitHub
@@ -19,19 +19,14 @@ hero:
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
-## Features
-
-<CardGrid stagger>
-  <Card title="OAuth 2.1 / OIDC" icon="seti:lock">
-    OAuth 2.1 compliant with OpenID Connect. Secure by default with mandatory PKCE.
+<CardGrid>
+  <Card title="OAuth 2.1 and OIDC" icon="seti:lock">
+    Standard OpenID Connect with required PKCE. Use any OIDC client library.
   </Card>
-  <Card title="Minecraft Auth" icon="puzzle">
-    Authenticate users with their Minecraft accounts using a secure code flow.
+  <Card title="Minecraft ownership" icon="approve-check-circle">
+    Users prove they own their Minecraft account by joining a server and entering a one-time code.
   </Card>
-  <Card title="Developer Friendly" icon="rocket">
-    Built for developers with a simple API and comprehensive documentation.
-  </Card>
-  <Card title="Open Source" icon="github">
-    Free and open source. Host it yourself or contribute to the project.
+  <Card title="Open source" icon="github">
+    The code is on GitHub. Issues and pull requests are welcome.
   </Card>
 </CardGrid>

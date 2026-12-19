@@ -1,76 +1,151 @@
 ---
 title: Headless Flow
-description: Guide to implementing the Headless authentication flow.
+description: Verify a Minecraft player's UUID with the MC-ID API, without a browser redirect.
 ---
 
 import { Steps, Aside, Code, LinkButton } from "@astrojs/starlight/components";
 
-<Aside type="caution" title="Headless Mode is discouraged">
-  It requires you to handle the verification lifecycle manually and does not provide the security benefits of the standard OIDC flow. Only use this if you absolutely cannot use a web-based redirect flow (e.g., CLI tools, in-game mods).
+<Aside type="caution" title="Use the standard (OIDC) flow when you can">
+  In the headless flow your backend runs the whole verification: it keeps the API key secret, ties each code to the
+  right user, limits guesses and creates its own session. The standard (OIDC) flow does all of that on MC-ID and hands
+  you a signed ID token. Use the headless flow only when a browser redirect is not possible, such as a Discord bot, or a
+  mod or CLI that talks to your own backend.
 </Aside>
 
-This guide explains how to implement the headless authentication flow using the MC-ID API.
+The headless flow proves that a player controls a Minecraft account. Your backend asks MC-ID for a code, the player joins the verification server to see it, and your backend checks the code the player types in. The result is a verified Minecraft UUID and username, with no MC-ID account involved.
 
 <LinkButton href="https://mc-id.com/api#mc-id-api" variant="secondary" icon="external">
   View API Reference
 </LinkButton>
 
-## Comparison with Normal Mode
+## Headless flow vs standard (OIDC) flow
 
-| Feature             | Normal Mode (OIDC)                                                                                | Headless Mode                                                                                          |
-| :------------------ | :------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
-| **User Experience** | **Single Sign-On (SSO)**. Users verify once and can log in to any MC-ID app without re-verifying. | **Per-App Verification**. Users must launch Minecraft and verify specifically for your app every time. |
-| **Integration**     | Standard OIDC libraries.                                                                          | Manual API calls.                                                                                      |
-| **Security**        | Handled by MC-ID.                                                                                 | You handle the flow.                                                                                   |
+|                          | Standard (OIDC) flow                                                                                                        | Headless flow                                                                                     |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| **What the player does** | Signs in to MC-ID in the browser. A player who has already linked their Minecraft account only approves your app.           | Joins `auth.mc-id.com` in Minecraft and types the code into your app, every time you verify them. |
+| **What you get**         | A signed ID token plus UserInfo claims: MC-ID user ID, linked Minecraft accounts, and email or Discord if you request them. | A Minecraft UUID and current username.                                                            |
+| **Secret you store**     | Client secret, or none for public clients.                                                                                  | An API key, which must stay on your server.                                                       |
+| **Code lifecycle**       | MC-ID handles it.                                                                                                           | You bind the code to a user, limit attempts and handle expiry.                                    |
+| **Integration**          | Any OIDC library.                                                                                                           | Two HTTP calls from your backend.                                                                 |
 
-## The Flow
+## Before you start
+
+You need an API key. Create one in the dashboard under **Developer → API Keys** ([steps](/getting-started/register-an-app/#api-keys)). Creating keys requires a verified email address. New keys have the `codes:request` and `codes:verify` permissions that both endpoints need.
+
+<Aside type="danger" title="Keep the API key on your server">
+  Never embed the API key in a client app, mod, plugin jar or CLI that you ship to players. Anyone who extracts it can
+  request and verify codes as your app and use up your rate limit. Call both endpoints from your backend only.
+</Aside>
+
+## The flow
 
 <Steps>
 
-1.  **Request Code:** Your app requests a verification session for a Minecraft user.
-2.  **User Joins Server:** Instruct the user to join the Minecraft server, `auth.mc-id.com`.
-3.  **User Receives Code:** The server kicks the user and displays a 6-digit code.
-4.  **User Enters Code:** The user enters this code into your application.
-5.  **Verify Code:** Your app sends the code to the API for verification.
+1. **Request a code.** Your backend calls `codes/request` with the player's UUID and stores that UUID in the player's server-side session.
+2. **Player joins the server.** The player joins `auth.mc-id.com` in Minecraft. The request has to come first: joining before it shows "No pending verification code was found for this Minecraft account."
+3. **Player reads the code.** The server disconnects the player with a 6-digit code, shown as `123 456`.
+4. **Player enters the code.** Your app takes the code and removes all whitespace.
+5. **Verify the code.** Your backend calls `codes/verify` with the code and the UUID from the session. A `200` response means the player controls that Minecraft account.
 
 </Steps>
 
-## Step 1: Request Code
+## Step 1: Request a code
 
-Call the `codes/request` endpoint with the user's UUID to start the process.
+Send the player's UUID. Dashed or undashed is fine, but the hex digits must be lowercase. If the player gives you a username, look up the UUID first, for example with `https://api.minecraftservices.com/minecraft/profile/lookup/name/<username>`.
 
 <Code
-  code={`
-  curl -X POST https://mc-id.com/api/v1/codes/request \\
-    -H "Content-Type: application/json" \\
-    -H "X-API-Key: YOUR_API_KEY" \\
-    -d '{"uuid": "069a79f444e94726a5befca90e38aaf5"}'
-  `}
+  code={`curl -X POST https://mc-id.com/api/v1/codes/request \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: YOUR_API_KEY" \\
+  -d '{"uuid": "069a79f444e94726a5befca90e38aaf5"}'`}
   lang="bash"
   mark={["codes/request", "YOUR_API_KEY"]}
 />
 
-## Step 2: User Joins Server
-
-Instruct the user to join the verification server, `auth.mc-id.com`.
-
-## Step 3: User Receives Code
-
-The user will be kicked from the server with a message containing their verification code.
-
-## Step 4: Verify Code
-
-Once the user enters the code in your app, call the `codes/verify` endpoint.
-
 <Code
-  code={`
-  curl -X POST https://mc-id.com/api/v1/codes/verify \\
-    -H "Content-Type: application/json" \\
-    -H "X-API-Key: YOUR_API_KEY" \\
-    -d '{"code": "123456", "uuid": "069a79f444e94726a5befca90e38aaf5"}'
-  `}
-  lang="bash"
-  mark={["codes/verify", "YOUR_API_KEY", "code"]}
+  code={`{
+  "message": "Successfully generated the code.",
+  "userId": "069a79f444e94726a5befca90e38aaf5",
+  "expiresAt": "2025-10-02T12:05:00.000Z"
+}`}
+  lang="json"
+  title="200 OK"
 />
 
-If successful, the user is verified for your application.
+Store the UUID in the player's server-side session, not in a value the client sends back to you later. Step 5 must use the stored value, otherwise a player could verify a code against a different account.
+
+## Step 2: Player joins the server
+
+Tell the player to join `auth.mc-id.com` from the Minecraft.
+
+## Step 3: Player reads the code
+
+The server disconnects the player with their code, formatted with a space (`123 456`). Joining again before the code expires shows the same code.
+
+## Step 4: Player enters the code
+
+Remove all whitespace before you send it, so `123 456` becomes `123456`. The API rejects anything other than exactly 6 digits.
+
+## Step 5: Verify the code
+
+Send the code with the UUID you stored in step 1.
+
+<Code
+  code={`curl -X POST https://mc-id.com/api/v1/codes/verify \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: YOUR_API_KEY" \\
+  -d '{"code": "123456", "uuid": "069a79f444e94726a5befca90e38aaf5"}'`}
+  lang="bash"
+  mark={["codes/verify", "YOUR_API_KEY", '"code": "123456"']}
+/>
+
+<Code
+  code={`{
+  "userId": "069a79f444e94726a5befca90e38aaf5",
+  "username": "Notch"
+}`}
+  lang="json"
+  title="200 OK"
+/>
+
+`userId` is the undashed UUID and `username` is the player's current Minecraft name. Key your records on the UUID, since usernames can change.
+
+## Code lifetime
+
+- A code expires 5 minutes after the `codes/request` call, not after the player joins.
+- Calling `codes/request` again for the same player replaces the pending code. A code the player has already seen stops working, so they must rejoin to get the new one.
+- A code works once, so a successful verify deletes it.
+- A wrong code returns `410` and leaves the real code valid until it expires. Count failed attempts per session and request a new code after a few failures (5 is a reasonable cap), so nobody can guess through the 5-minute window.
+
+## Errors
+
+Errors use one JSON shape. Branch on `code` or the HTTP status, but not on `message`.
+
+<Code
+  code={`{
+  "defined": true,
+  "code": "UNAUTHORIZED",
+  "status": 401,
+  "message": "No API key provided",
+  "data": { "reason": "Missing X-API-Key header" }
+}`}
+  lang="json"
+  title="401 Unauthorized"
+/>
+
+| Status | `code`                     | Endpoint       | Cause and fix                                                                                                                                              |
+| :----- | :------------------------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `BAD_REQUEST`              | Both           | Invalid body: UUID not 32 lowercase hex digits after removing dashes, or code not exactly 6 digits. Strip whitespace from the code and lowercase the UUID. |
+| `401`  | `UNAUTHORIZED`             | Both           | The `X-API-Key` header is missing.                                                                                                                         |
+| `403`  | `FORBIDDEN`                | Both           | The key is invalid or revoked, or lacks the `codes` permissions. Create a new key in the dashboard.                                                        |
+| `404`  | `MINECRAFT_USER_NOT_FOUND` | Both           | Mojang has no player with this UUID.                                                                                                                       |
+| `410`  | `CODE_EXPIRED`             | `codes/verify` | Wrong code, expired code, or no code for this UUID and key. A wrong code can be retried until it expires; after that, request a new one.                   |
+| `429`  | `TOO_MANY_REQUESTS`        | Both           | Rate limit reached. `data.tryAgainIn` is the wait in milliseconds.                                                                                         |
+| `502`  | `MOJANG_API_ERROR`         | Both           | Mojang's API failed. Retry later.                                                                                                                          |
+| `500`  | `INTERNAL_ERROR`           | Both           | Server error. Retry later.                                                                                                                                 |
+
+On `codes/verify`, a `404` or `502` arrives after the code has been accepted and deleted. Request a new code before trying again.
+
+## Rate limit
+
+Each API key allows 300 requests per 5 minutes, shared across `codes/request` and `codes/verify`. Over the limit, requests fail with `429 TOO_MANY_REQUESTS` until the window resets; `data.tryAgainIn` says how many milliseconds to wait.

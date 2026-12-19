@@ -1,0 +1,98 @@
+---
+title: Scopes, claims and endpoints
+description: MC-ID OIDC endpoints, scopes, claims, signing keys and discovery URLs.
+---
+
+import { Aside, Badge } from "@astrojs/starlight/components";
+
+Reference for the standard (OIDC) flow. For the request and response steps, see [Manual OIDC](/advanced/manual-oidc/).
+
+## Discovery
+
+The issuer is `https://mc-id.com`. Both metadata documents describe the same server:
+
+| Document                                                                                        | URL                                                        |
+| :---------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| OpenID Connect discovery                                                                        | `https://mc-id.com/.well-known/openid-configuration`       |
+| OAuth authorization server metadata ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)) | `https://mc-id.com/.well-known/oauth-authorization-server` |
+
+Most OIDC libraries configure themselves from the issuer or the first URL.
+
+## Endpoints
+
+| Endpoint      | URL                                             | Notes                                                                                                                                   |
+| :------------ | :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization | `https://mc-id.com/api/auth/oauth2/authorize`   | `response_type=code` only, PKCE with `S256` required.                                                                                   |
+| Token         | `https://mc-id.com/api/auth/oauth2/token`       | Grants: `authorization_code`, `refresh_token`.                                                                                          |
+| UserInfo      | `https://mc-id.com/api/auth/oauth2/userinfo`    | Send the access token as `Authorization: Bearer`.                                                                                       |
+| JWKS          | `https://mc-id.com/api/auth/jwks`               | Public keys for ID token signatures.                                                                                                    |
+| Introspection | `https://mc-id.com/api/auth/oauth2/introspect`  | [RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662). Authenticate with your client credentials.                                   |
+| Revocation    | `https://mc-id.com/api/auth/oauth2/revoke`      | [RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009). Authenticate with your client credentials.                                   |
+| End session   | `https://mc-id.com/api/auth/oauth2/end-session` | <Badge text="Disabled" variant="caution" /> Listed in discovery, but apps created in the dashboard have RP-initiated logout turned off. |
+
+Introspection and revocation accept the same authentication methods as the token endpoint: `client_secret_basic`, `client_secret_post` and `private_key_jwt`.
+
+Token endpoint authentication methods:
+
+| Method                | Notes                                                                                            |
+| :-------------------- | :----------------------------------------------------------------------------------------------- |
+| `client_secret_basic` | Default for new apps. Client ID and client secret in an HTTP Basic header.                       |
+| `client_secret_post`  | Client ID and client secret in the form body.                                                    |
+| `private_key_jwt`     | Signed JWT assertion. Register a public JWKS or JWKS URL on the app.                             |
+| `none`                | Public clients, such as single-page and native apps. No secret; PKCE protects the code exchange. |
+
+The method you use must match the one registered on the app, or the token endpoint returns `invalid_client`.
+
+## Scopes
+
+| Scope            | Default | Grants                                                                                                     |
+| :--------------- | :------ | :--------------------------------------------------------------------------------------------------------- |
+| `openid`         | Yes     | Required for OIDC. Issues an ID token and allows UserInfo requests.                                        |
+| `profile`        | Yes     | MC-ID display name, picture and linked Minecraft accounts.                                                 |
+| `email`          | No      | Email address and whether it is verified.                                                                  |
+| `connections`    | No      | Linked external sign-in accounts, such as Discord. Minecraft accounts come from `profile`, not this scope. |
+| `offline_access` | No      | A refresh token. The app must also have the refresh token grant enabled.                                   |
+
+New apps have `openid` and `profile` enabled. Enable other scopes on the app's page in the dashboard. Requesting a scope the app does not have fails with `invalid_scope`.
+
+## Claims
+
+### ID token
+
+The ID token contains only these claims, whatever scopes you request:
+
+| Claim        | Value                                                         |
+| :----------- | :------------------------------------------------------------ |
+| `iss`        | `https://mc-id.com`                                           |
+| `sub`        | The MC-ID user ID. Stable per user.                           |
+| `aud`        | Your client ID.                                               |
+| `exp`, `iat` | Expiry and issue time.                                        |
+| `auth_time`  | When the user signed in.                                      |
+| `acr`        | Always `"0"`.                                                 |
+| `nonce`      | The `nonce` from your authorization request, if you sent one. |
+| `at_hash`    | Hash of the access token issued with it.                      |
+| `sid`        | Session ID. Only present for apps with logout enabled.        |
+
+### UserInfo
+
+Scope claims are returned only by the [UserInfo endpoint](#endpoints):
+
+| Scope         | Claims                                                     |
+| :------------ | :--------------------------------------------------------- |
+| `openid`      | `sub`                                                      |
+| `profile`     | `name`, `picture`, `given_name`, `family_name`, `accounts` |
+| `email`       | `email`, `email_verified`                                  |
+| `connections` | `connections`                                              |
+
+- `name` is the user's MC-ID display name, not a Minecraft username.
+- `picture` is only present if the user has set one. `given_name` and `family_name` are split from `name` and only present when it contains a space.
+- `accounts` is an array of linked Minecraft accounts, each `{ "uuid", "username", "primary" }`. `uuid` has no dashes and `username` is the Minecraft name. The array is empty (`[]`) when the user has not linked a Minecraft account, so handle that case.
+- `connections` is an array of `{ "providerId", "accountId" }`, for example `{ "providerId": "discord", "accountId": "123456789012345678" }`. It is `[]` when nothing is linked.
+
+<Aside type="tip">
+  To identify a player, use `accounts[].uuid` from the entry with `"primary": true`. Usernames can change; UUIDs do not.
+</Aside>
+
+## Signing and JWKS
+
+ID tokens are signed with `EdDSA` using an Ed25519 key. This is the only value of `id_token_signing_alg_values_supported`. Fetch the public key from `https://mc-id.com/api/auth/jwks` and select it by the `kid` in the token header. Your JWT library must support EdDSA (OKP keys with `crv: Ed25519`).
