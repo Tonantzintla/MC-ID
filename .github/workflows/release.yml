@@ -31,9 +31,9 @@ jobs:
           token: ${{ secrets.PAT_TOKEN }}
 
       - name: Setup Node & PNPM
-        uses: pnpm/setup@v2
+        uses: pnpm/setup@v3
         with:
-          runtime: node@24
+          runtime: node@26
           cache: true
 
       - name: Setup Java
