@@ -43,7 +43,7 @@ You need an API key. Create one in the dashboard under **Developer → API Keys*
 
 1. **Request a code.** Your backend calls `codes/request` with the player's UUID and stores that UUID in the player's server-side session.
 2. **Player joins the server.** The player joins `auth.mc-id.com` in Minecraft. The request has to come first: joining before it shows "No pending verification code was found for this Minecraft account."
-3. **Player reads the code.** The server disconnects the player with a 6-digit code, shown as `123 456`.
+3. **Player reads the code.** The server disconnects the player with a 6-digit code next to your app's name, shown as `YourApp: 123 456`.
 4. **Player enters the code.** Your app takes the code and removes all whitespace.
 5. **Verify the code.** Your backend calls `codes/verify` with the code and the UUID from the session. A `200` response means the player controls that Minecraft account.
 
@@ -80,7 +80,9 @@ Tell the player to join `auth.mc-id.com` from the Minecraft.
 
 ## Step 3: Player reads the code
 
-The server disconnects the player with their code, formatted with a space (`123 456`). Joining again before the code expires shows the same code.
+The server disconnects the player with their code, formatted with a space and labelled with your API key's name (`YourApp: 123 456`). Name the key after your app in the dashboard, because players use that name to pick the right code. Names that imitate MC-ID or use characters other than letters, numbers, spaces and `. _ ' -` show as "Unknown app".
+
+Every app gets its own code. If other apps have pending requests for the same player, the kick message lists one line per app, and only the line with your app's name works with your API key. Joining again before the code expires shows the same code.
 
 ## Step 4: Player enters the code
 

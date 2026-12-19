@@ -5,6 +5,7 @@ import com.mcid.auth.api.ApiHandler;
 import com.mcid.auth.api.exceptions.PlayerCodeNotFoundException;
 import com.mcid.auth.api.exceptions.PluginApiResponseException;
 import com.mcid.auth.api.exceptions.PluginApiUnauthorizedException;
+import com.mcid.auth.api.responses.PlayerCodeResponse;
 import com.mcid.auth.config.ConfigLoader;
 import com.mcid.auth.heartbeat.HeartbeatHandler;
 import com.velocitypowered.api.event.EventTask;
@@ -19,6 +20,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -78,7 +80,7 @@ public class Auth {
         }
 
         CompletableFuture<Void> loginTask = this.apiHandler.getPlayerCode(player.getUniqueId())
-                .thenAccept(response -> denyWithCode(event, response.getCode()))
+                .thenAccept(response -> denyWithCodes(event, response.getCodes()))
                 .exceptionally(err -> {
                     handleLoginFailure(event, player, unwrap(err));
                     return null;
@@ -130,11 +132,18 @@ public class Auth {
         deny(event, "Verification failed due to a temporary server error. Please try again.");
     }
 
-    private void denyWithCode(com.velocitypowered.api.event.connection.LoginEvent event, String code) {
-        String formattedCode = code.substring(0, 3) + " " + code.substring(3);
-        Component message = Component.text("Your verification code is:\n\n", NamedTextColor.GOLD)
-                .append(Component.text(formattedCode, NamedTextColor.YELLOW))
-                .append(Component.text("\n\nReturn to the app or website and enter this code.", NamedTextColor.GRAY));
+    private void denyWithCodes(com.velocitypowered.api.event.connection.LoginEvent event, List<PlayerCodeResponse.AppCode> codes) {
+        // Each app has its own code: show which app every code is for, so a code typed into one app can't be used for another.
+        Component message = Component.text(codes.size() == 1 ? "Your verification code:\n" : "Your verification codes:\n", NamedTextColor.GOLD);
+        for (PlayerCodeResponse.AppCode appCode : codes) {
+            String code = appCode.getCode();
+            message = message
+                    .append(Component.text("\n" + appCode.getApp() + ": ", NamedTextColor.WHITE))
+                    .append(Component.text(code.substring(0, 3) + " " + code.substring(3), NamedTextColor.YELLOW));
+        }
+        message = message.append(Component.text(
+                "\n\nOnly enter a code in the app it is listed for. Never give it to a different app or person.",
+                NamedTextColor.GRAY));
         event.setResult(com.velocitypowered.api.event.connection.LoginEvent.ComponentResult.denied(message));
     }
 

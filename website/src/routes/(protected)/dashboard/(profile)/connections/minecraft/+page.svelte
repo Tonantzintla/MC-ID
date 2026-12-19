@@ -168,8 +168,8 @@
             </CopyButton>
           </p>
           <p>
-            You'll get kicked from the server and provided with a code, enter the 6-digit code below to link your
-            Minecraft account.
+            The server kicks you with a list of codes. Enter the 6-digit code next to "MC-ID (link account)" below to
+            link your Minecraft account. Never enter that code anywhere else.
           </p>
         </Card.Description>
       </Card.Header>

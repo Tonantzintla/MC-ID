@@ -82,7 +82,9 @@
     <Form.Control>
       {#snippet children({ props })}
         <Form.Label for={props.name}>Key Name</Form.Label>
-        <Form.Description>This is the name of your API key. It will be displayed in the dashboard.</Form.Description>
+        <Form.Description>
+          Players see this name in Minecraft next to the code for your app, so use your app's name.
+        </Form.Description>
         <Input {...props} bind:value={$keyFormData.name} maxlength={32} type="text" autocomplete="off" />
         <Form.FieldErrors variant="single" />
       {/snippet}

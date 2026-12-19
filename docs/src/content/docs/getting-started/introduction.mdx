@@ -16,7 +16,7 @@ MC-ID implements **OAuth 2.1** with **OpenID Connect (OIDC)**. It works like "Si
 1. **User starts sign-in:** the user clicks "Sign in with MC-ID" in your app.
 2. **Redirect:** your app redirects the user to the MC-ID authorization page with PKCE parameters.
 3. **Sign in to MC-ID:** the user signs in to their MC-ID account.
-4. **Link Minecraft (first time only):** the user joins `auth.mc-id.com` in Minecraft and enters the 6-digit code from the kick message. This links their Minecraft account to MC-ID. They don't repeat it for other apps.
+4. **Link Minecraft (first time only):** the user joins `auth.mc-id.com` in Minecraft and enters the 6-digit code listed next to "MC-ID (link account)" in the kick message. This links their Minecraft account to MC-ID. They don't repeat it for other apps.
 5. **Consent:** the user reviews and approves the permissions your app requests.
 6. **Callback:** MC-ID redirects the user back to your app with an authorization code.
 7. **Token exchange:** your app exchanges the code and the PKCE verifier for an ID token and an access token. The ID token identifies the user through its `sub` claim.

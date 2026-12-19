@@ -66,7 +66,8 @@ Each refresh returns a new refresh token and revokes the old one. Store the new 
 - The UUID differs from the one used in `codes/request`. Use the UUID stored in the player's session.
 - The player has not joined `auth.mc-id.com` yet, so no code exists.
 - More than 5 minutes passed since `codes/request`.
-- `codes/request` was called again, which replaced the code the player saw.
+- `codes/request` was called again for this player with your API key, which replaced the code the player saw.
+- The player entered a code listed for a different app. Each app has its own code; tell players to use the line with your app's name.
 - The code was already used.
 
 For the last three, call `codes/request` again and have the player rejoin `auth.mc-id.com`.

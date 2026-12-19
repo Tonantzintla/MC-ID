@@ -73,7 +73,7 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
   <p>The typical flow for using the MC-ID API is as follows:</p>
   <ol>
     <li><strong>Request Code</strong>: Your app requests a verification code for a specific Minecraft player UUID</li>
-    <li><strong>Player Joins</strong>: The player joins the Minecraft server and gets kicked with the code displayed as the kick message</li>
+    <li><strong>Player Joins</strong>: The player joins the Minecraft server and gets kicked with a code for each app, listed under the name of that app's API key</li>
     <li><strong>Player Input</strong>: The player provides the code to your application</li>
     <li><strong>Verify Code</strong>: Your app verifies the code to confirm the player's identity</li>
   </ol>
