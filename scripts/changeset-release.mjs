@@ -8,6 +8,13 @@ if (!version) {
   throw new Error("package.json version is missing");
 }
 
+// Publish runs on every push to main without changesets; skip versions already released.
+try {
+  execSync(`gh release view v${version}`, { stdio: "ignore" });
+  console.log(`Release v${version} already exists, skipping.`);
+  process.exit(0);
+} catch {}
+
 const notes =
   "See full changelog: https://github.com/Tonantzintla/MC-ID/blob/main/CHANGELOG.md\n";
 writeFileSync("RELEASE_NOTES.md", notes, "utf8");
