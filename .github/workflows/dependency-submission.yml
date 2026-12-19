@@ -1,0 +1,32 @@
+name: Dependency Submission
+
+# Sends the resolved Gradle graph to GitHub so Dependabot alerts match what the plugin really uses,
+# instead of guessing from a static parse of plugin/settings.gradle.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugin/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dependency-submission:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: 25
+          distribution: temurin
+
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@v6
+        with:
+          build-root-directory: plugin
+          # gradle.properties turns the configuration cache on; the graph plugin's init script doesn't need it
+          additional-arguments: --no-configuration-cache
