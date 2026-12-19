@@ -1,11 +1,12 @@
 import { command, getRequestEvent, query } from "$app/server";
-import { error } from "@sveltejs/kit";
+import { error, isHttpError } from "@sveltejs/kit";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { z } from "zod";
 import { db } from "#db";
 import { MCIDky, minecraftKy } from "#lib/customKy";
 import { auth } from "#lib/server/auth";
+import { lockUsers } from "#lib/server/lock-users";
 import { minecraftAccount } from "#lib/shared/db/schema";
 import { readErrorBody } from "#lib/utils";
 import { username as usernameSchema } from "./schema";
@@ -99,31 +100,31 @@ export const unlinkAccount = command(z.object({ uuid: z.string() }), async ({ uu
   if (!locals.user) error(401, "Unauthorized");
 
   try {
-    // Check if the account exists and is primary
-    const account = await db.query.minecraftAccount.findFirst({
-      where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, locals.user.id))
+    const userId = locals.user.id;
+    const result = await db.transaction(async (tx) => {
+      await lockUsers(tx, [userId]);
+
+      // Check if the account exists and is primary
+      const account = await tx.query.minecraftAccount.findFirst({
+        where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, userId))
+      });
+
+      if (!account) {
+        error(404, "Minecraft account not found or does not belong to the user");
+      }
+
+      if (account.primary) {
+        return {
+          success: false,
+          message: "Cannot delete primary Minecraft account. Please set another account as primary first.",
+          status: 400
+        };
+      }
+
+      await tx.delete(minecraftAccount).where(eq(minecraftAccount.id, account.id));
+      return null;
     });
-
-    if (!account) {
-      error(404, "Minecraft account not found or does not belong to the user");
-    }
-
-    if (account.primary) {
-      return {
-        success: false,
-        message: "Cannot delete primary Minecraft account. Please set another account as primary first.",
-        status: 400
-      };
-    }
-
-    const deleteCount = await db
-      .delete(minecraftAccount)
-      .where(and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, locals.user.id)))
-      .returning();
-
-    if (deleteCount.length === 0) {
-      error(404, "Minecraft account not found or does not belong to the user");
-    }
+    if (result) return result;
 
     minecraftAccounts().refresh();
 
@@ -132,6 +133,7 @@ export const unlinkAccount = command(z.object({ uuid: z.string() }), async ({ uu
       message: "Minecraft account unlinked successfully"
     };
   } catch (err) {
+    if (isHttpError(err)) throw err;
     console.error("Error unlinking Minecraft account:", err);
     error(500, "Internal server error while unlinking Minecraft account");
   }
@@ -142,30 +144,35 @@ export const makePrimary = command(z.object({ uuid: z.string() }), async ({ uuid
   if (!locals.user) error(401, "Unauthorized");
 
   try {
-    const account = await db.query.minecraftAccount.findFirst({
-      where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, locals.user.id))
-    });
+    const userId = locals.user.id;
+    const account = await db.transaction(async (tx) => {
+      await lockUsers(tx, [userId]);
 
-    if (!account) {
-      error(404, "Minecraft account not found or does not belong to the user");
-    }
+      const account = await tx.query.minecraftAccount.findFirst({
+        where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, userId))
+      });
 
-    await Promise.all([
-      db
+      if (!account) {
+        error(404, "Minecraft account not found or does not belong to the user");
+      }
+
+      await tx
         .update(minecraftAccount)
         .set({
           // Set to TRUE if uuid matches, otherwise set to FALSE
           primary: sql`${minecraftAccount.uuid} = ${uuid}`
         })
-        .where(eq(minecraftAccount.userId, locals.user.id)),
+        .where(eq(minecraftAccount.userId, userId));
 
-      auth.api.updateUser({
-        headers: request.headers,
-        body: {
-          name: account.username
-        }
-      })
-    ]);
+      return account;
+    });
+
+    await auth.api.updateUser({
+      headers: request.headers,
+      body: {
+        name: account.username
+      }
+    });
 
     minecraftAccounts().refresh();
 
@@ -174,6 +181,7 @@ export const makePrimary = command(z.object({ uuid: z.string() }), async ({ uuid
       message: "Minecraft account set as primary successfully"
     };
   } catch (err) {
+    if (isHttpError(err)) throw err;
     console.error("Error setting Minecraft account as primary:", err);
     error(500, "Internal server error while setting Minecraft account as primary");
   }
