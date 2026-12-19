@@ -2,15 +2,10 @@
   import ComparisonTable from "$components/blocks/compare/comparison-table.svelte";
   import Header from "$components/header.svelte";
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-  import SvelteSeo from "svelte-seo";
   import { otherProjects, providers, shortcomings } from "#lib/constants/comparison";
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- external links -->
-<SvelteSeo
-  title="MC-ID compared | Minecraft account verification"
-  description="How MC-ID compares to Mc-Auth.com, Microsoft login, MinecraftAuth.me, MCAuth and MinecraftID." />
-
 <Header />
 
 <main class="pt-32 pb-16 md:pb-24">
