@@ -9,19 +9,17 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
-    {#if mode.current === "light"}
-      <Button variant="outline" size="icon" aria-label="Change theme to dark mode">
-        <SunIcon />
+    {#snippet child({ props })}
+      <Button {...props} variant="outline" size="icon" aria-label="Change theme">
+        {#if mode.current === "light"}
+          <SunIcon />
+        {:else if mode.current === "dark"}
+          <MoonIcon />
+        {:else}
+          <MonitorIcon />
+        {/if}
       </Button>
-    {:else if mode.current === "dark"}
-      <Button variant="outline" size="icon" aria-label="Change theme to light mode">
-        <MoonIcon />
-      </Button>
-    {:else}
-      <Button variant="outline" size="icon" aria-label="Change theme to system mode">
-        <MonitorIcon />
-      </Button>
-    {/if}
+    {/snippet}
   </DropdownMenu.Trigger>
 
   <DropdownMenu.Content>
@@ -29,11 +27,11 @@
       <DropdownMenu.GroupHeading>Theme</DropdownMenu.GroupHeading>
       <DropdownMenu.Separator />
       <DropdownMenu.Item onclick={() => setMode("light")}>
-        <MoonIcon class="size-4" />
+        <SunIcon class="size-4" />
         Light
       </DropdownMenu.Item>
       <DropdownMenu.Item onclick={() => setMode("dark")}>
-        <SunIcon class="size-4" />
+        <MoonIcon class="size-4" />
         Dark
       </DropdownMenu.Item>
       <DropdownMenu.Item onclick={resetMode}>
