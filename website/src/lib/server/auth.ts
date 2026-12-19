@@ -13,6 +13,7 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { hash as argon2Hash, verify as argon2Verify } from "@node-rs/argon2";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware } from "better-auth/api";
 import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import { openAPI } from "better-auth/plugins";
 import { admin } from "better-auth/plugins/admin";
@@ -23,6 +24,7 @@ import { Scope } from "#lib/scopes";
 import { EmailService } from "#lib/server/email-service";
 import { getAdditionalUserInfo } from "#lib/server/getAdditionalUserInfo";
 import { hashOptions } from "#lib/server/hash-options";
+import { revokeTokensWithoutConsent, tokenRequestClientId } from "#lib/server/oauth-revoke";
 import { generateRandomSecret } from "#lib/server/secret-generator";
 import { db } from "./db";
 
@@ -119,6 +121,14 @@ const options = {
     }
   },
   disabledPaths: ["/token"],
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/oauth2/token") return;
+      // A token issued while the user deauthorized the app must not survive (see revokeTokensWithoutConsent).
+      const clientId = tokenRequestClientId(ctx.body, ctx.headers);
+      if (clientId) await revokeTokensWithoutConsent(clientId);
+    })
+  },
   plugins: [
     passkey({
       rpID: new URL(baseURL).hostname,

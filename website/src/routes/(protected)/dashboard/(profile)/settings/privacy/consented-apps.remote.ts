@@ -3,6 +3,7 @@ import { error } from "@sveltejs/kit";
 import { z } from "zod/v4-mini";
 import { db } from "#db";
 import { auth } from "#lib/server/auth";
+import { revokeTokensWithoutConsent } from "#lib/server/oauth-revoke";
 import type { MCIDOAuthClient } from "#lib/types/oauth";
 
 export const getConsentedApps = query(async () => {
@@ -50,8 +51,15 @@ export const getConsentedApps = query(async () => {
 });
 
 export const deleteConsent = command(z.string(), async (consentId) => {
-  const { request } = getRequestEvent();
+  const { request, locals } = getRequestEvent();
+  if (!locals.user) error(401, "Unauthorized");
+  const userId = locals.user.id;
   try {
+    const consent = await db.query.oauthConsent.findFirst({
+      where: (c, { and, eq }) => and(eq(c.id, consentId), eq(c.userId, userId)),
+      columns: { clientId: true }
+    });
+
     await auth.api.deleteOAuthConsent({
       body: {
         id: consentId // required
@@ -59,6 +67,9 @@ export const deleteConsent = command(z.string(), async (consentId) => {
       // This endpoint requires session cookies.
       headers: request.headers
     });
+
+    // Deleting the consent alone leaves the app's refresh tokens working.
+    if (consent?.clientId) await revokeTokensWithoutConsent(consent.clientId);
 
     await getConsentedApps().refresh();
 
