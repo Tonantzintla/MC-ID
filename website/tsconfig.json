@@ -1,21 +1,35 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
-    "rewriteRelativeImportExtensions": true,
-    "allowJs": true,
-    "checkJs": true,
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "sourceMap": true,
     "strict": true,
-    "moduleResolution": "bundler",
-    "types": ["node"]
-  }
-  // Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
-  // except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
-  //
-  // To make changes to top-level options such as include and exclude, we recommend extending
-  // the generated config; see https://svelte.dev/docs/kit/configuration#typescript
+    "sourceMap": true,
+    "types": ["$app/types", "node"],
+    "paths": {
+      "#lib/*": ["./src/lib/*"],
+      "#db": ["./src/lib/server/db"],
+      "#db/*": ["./src/lib/server/db/*"],
+      "#routes/*": ["./src/routes/*"],
+      "#params": ["./src/params.ts"],
+      "$api": ["./src/api"],
+      "$src": ["./src"],
+      "$ui": ["./src/lib/components/ui"],
+      "$utils": ["./src/lib/utils.ts"],
+      "$utils.js": ["./src/lib/utils.ts"],
+      "$hooks": ["./src/lib/hooks"],
+      "$components": ["./src/lib/components"],
+      "$api/*": ["./src/api/*"],
+      "$src/*": ["./src/*"],
+      "$ui/*": ["./src/lib/components/ui/*"],
+      "$hooks/*": ["./src/lib/hooks/*"],
+      "$components/*": ["./src/lib/components/*"]
+    }
+  },
+  "include": [
+    ".svelte-kit/ambient.d.ts",
+    "src",
+    "vite.config.ts",
+    "drizzle.config.ts",
+    "eslint.config.ts",
+    "jsrepo.config.ts"
+  ]
 }

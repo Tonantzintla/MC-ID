@@ -5,6 +5,7 @@
   "singleQuote": false,
   "trailingComma": "none",
   "bracketSameLine": true,
+  "sortPackageJson": true,
   "printWidth": 120,
   "sortImports": {
     "newlinesBetween": false
@@ -12,8 +13,8 @@
   "jsdoc": true,
   "sortTailwindcss": {
     "stylesheet": "src/routes/layout.css",
-    "functions": ["cn", "clsx"],
-    "attributes": ["class", "class:*", "class:name", "/.*Classes/"],
+    "functions": ["cn", "payload"],
+    "attributes": ["class", "class:*", "class:name", "payload", "/.*Classes/"],
     "preserveWhitespace": false
   },
   "svelte": {},
@@ -26,6 +27,6 @@
     "/static/",
     ".changeset/",
     "/drizzle/",
-    "/.agents/"
+    ".agents/skills/**"
   ]
 }
