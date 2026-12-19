@@ -19,7 +19,11 @@ export default defineConfig({
       sidebar: [
         {
           label: "Getting Started",
-          items: ["getting-started/introduction", "getting-started/register-an-app"]
+          items: [
+            "getting-started/introduction",
+            "getting-started/register-an-app",
+            { label: "Comparison", link: "https://mc-id.com/compare", attrs: { target: "_blank" } }
+          ]
         },
         {
           label: "Guides",
