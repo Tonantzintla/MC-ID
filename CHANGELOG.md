@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.1
+
+### Patch Changes
+
+- [#28](https://github.com/Tonantzintla/MC-ID/pull/28) [`1b2622b`](https://github.com/Tonantzintla/MC-ID/commit/1b2622bf71b64001c5847cbaf65e6e8591542e61) Thanks [@DarthGigi](https://github.com/DarthGigi)! - Fix the description of older apps disappearing from the app editor and the consent screen after an edit. A database migration restores the last saved description and the verified label.
+
 ## 4.1.0
 
 ### Minor Changes
