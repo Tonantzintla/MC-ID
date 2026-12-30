@@ -1,5 +1,5 @@
 import { index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { REPORT_REASONS, REPORT_STATUSES } from "../../enums/reportEnums";
+import { REPORT_REASONS, REPORT_STATUSES } from "../../../constants/report-status";
 import { oauthClient, user } from "./auth-schema";
 
 export const reportReasonEnum = pgEnum("report_reason", REPORT_REASONS);
@@ -37,9 +37,5 @@ export const oauthClientReport = pgTable(
       .$onUpdate(() => new Date())
       .notNull()
   },
-  (table) => [
-    index("report_reporter_idx").on(table.reporterId),
-    index("report_client_idx").on(table.clientId),
-    index("report_status_idx").on(table.status)
-  ]
+  (table) => [index("report_reporter_idx").on(table.reporterId), index("report_client_idx").on(table.clientId)]
 );

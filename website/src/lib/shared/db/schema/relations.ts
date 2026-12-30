@@ -1,15 +1,35 @@
 import { relations } from "drizzle-orm";
-import { apikey, oauthClient, user } from "./auth-schema";
+import {
+  apikey,
+  oauthClient,
+  oauthClientRelations as generatedOAuthClientRelations,
+  user,
+  userRelations as generatedUserRelations
+} from "./auth-schema";
 import { verificationCodes } from "./codes";
-import { mcuser } from "./mc-user";
+import { minecraftAccount } from "./minecraft-account";
 import { oauthClientReport } from "./reports";
 
-export const mcUsersRelations = relations(mcuser, ({ many }) => ({
-  verificationCodes: many(verificationCodes)
+// `pnpm auth:generate` overwrites auth-schema.ts, and Drizzle's types see only one relations() per table. So these two
+// extend the generated ones, and index.ts exports them in their place.
+export const userRelations = relations(user, (helpers) => ({
+  ...generatedUserRelations.config(helpers),
+  minecraftAccounts: helpers.many(minecraftAccount)
 }));
 
-export const appsRelations = relations(apikey, ({ many, one }) => ({
-  verificationCodes: many(verificationCodes),
+export const oauthClientRelations = relations(oauthClient, (helpers) => ({
+  ...generatedOAuthClientRelations.config(helpers),
+  oauthClientReports: helpers.many(oauthClientReport)
+}));
+
+export const minecraftAccountRelations = relations(minecraftAccount, ({ one }) => ({
+  user: one(user, {
+    fields: [minecraftAccount.userId],
+    references: [user.id]
+  })
+}));
+
+export const appsRelations = relations(apikey, ({ one }) => ({
   user: one(user, {
     fields: [apikey.referenceId],
     references: [user.id]
@@ -17,10 +37,6 @@ export const appsRelations = relations(apikey, ({ many, one }) => ({
 }));
 
 export const codeRelations = relations(verificationCodes, ({ one }) => ({
-  user: one(mcuser, {
-    fields: [verificationCodes.mcuserId],
-    references: [mcuser.id]
-  }),
   apiKey: one(apikey, {
     fields: [verificationCodes.appApiKeyId],
     references: [apikey.id]
@@ -30,21 +46,14 @@ export const codeRelations = relations(verificationCodes, ({ one }) => ({
 export const oauthClientReportRelations = relations(oauthClientReport, ({ one }) => ({
   oauthClient: one(oauthClient, {
     fields: [oauthClientReport.clientId],
-    references: [oauthClient.clientId],
-    relationName: "oauthClientReport_client"
+    references: [oauthClient.clientId]
   }),
   reporter: one(user, {
     fields: [oauthClientReport.reporterId],
-    references: [user.id],
-    relationName: "oauthClientReport_reporter"
-  }),
-  client: one(oauthClient, {
-    fields: [oauthClientReport.clientId],
-    references: [oauthClient.clientId]
+    references: [user.id]
   }),
   resolvedBy: one(user, {
     fields: [oauthClientReport.resolvedById],
-    references: [user.id],
-    relationName: "oauthClientReport_resolver"
+    references: [user.id]
   })
 }));

@@ -1,6 +1,5 @@
 import { relations } from "drizzle-orm";
 import { pgTable, text, timestamp, boolean, integer, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { oauthClientReport } from "./reports";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -316,23 +315,6 @@ export const apikey = pgTable(
   ]
 );
 
-export const minecraftAccount = pgTable("minecraft_account", {
-  id: text("id")
-    .primaryKey()
-    .$default(() => crypto.randomUUID()),
-  uuid: text("uuid").notNull().unique(),
-  username: text("username").notNull(),
-  primary: boolean("primary").notNull().default(false),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull()
-});
-
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
@@ -340,8 +322,7 @@ export const userRelations = relations(user, ({ many }) => ({
   oauthClients: many(oauthClient),
   oauthRefreshTokens: many(oauthRefreshToken),
   oauthAccessTokens: many(oauthAccessToken),
-  oauthConsents: many(oauthConsent),
-  minecraftAccounts: many(minecraftAccount)
+  oauthConsents: many(oauthConsent)
 }));
 
 export const sessionRelations = relations(session, ({ one, many }) => ({
@@ -375,10 +356,7 @@ export const oauthClientRelations = relations(oauthClient, ({ one, many }) => ({
   oauthClientResources: many(oauthClientResource),
   oauthRefreshTokens: many(oauthRefreshToken),
   oauthAccessTokens: many(oauthAccessToken),
-  oauthConsents: many(oauthConsent),
-  oauthClientReports: many(oauthClientReport, {
-    relationName: "oauthClientReport_client"
-  })
+  oauthConsents: many(oauthConsent)
 }));
 
 export const oauthResourceRelations = relations(oauthResource, ({ many }) => ({
@@ -438,13 +416,6 @@ export const oauthConsentRelations = relations(oauthConsent, ({ one }) => ({
   }),
   user: one(user, {
     fields: [oauthConsent.userId],
-    references: [user.id]
-  })
-}));
-
-export const minecraftAccountRelations = relations(minecraftAccount, ({ one }) => ({
-  user: one(user, {
-    fields: [minecraftAccount.userId],
     references: [user.id]
   })
 }));

@@ -43,6 +43,13 @@
       "when": 1788801898166,
       "tag": "0005_great_corsair",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798631534300,
+      "tag": "0006_code-attempts",
+      "breakpoints": true
     }
   ]
 }
