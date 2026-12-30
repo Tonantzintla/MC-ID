@@ -1,73 +1,75 @@
 import { z } from "zod";
 import { db } from "#db";
 import { getOAuthQuery } from "#lib/oauth-query";
-import { Scope } from "#lib/scopes";
-import { auth } from "#lib/server/auth";
+import { Scope, supportedClaims } from "#lib/scopes";
 import type { MCIDOAuthClient } from "#lib/types/oauth";
 import type { PageServerLoad } from "./$types";
 
 const claimsSchema = z.object({ userinfo: z.record(z.string(), z.unknown()).optional() });
 
-export const load = (async ({ url, request }) => {
+const invalidRequest = {
+  error: "This sign-in request is not valid",
+  description: "Part of the request is missing or incorrect. Go back to the app and start again."
+};
+
+export const load = (async ({ url }) => {
   const params = url.searchParams;
 
-  const client_id = params.get("client_id");
+  const clientId = params.get("client_id");
   const scope = params.get("scope")?.split(/\s+/).filter(Boolean);
 
-  // Preserve only parameters covered by the provider's signature.
-  const oauthQuery = getOAuthQuery(params);
+  if (
+    !getOAuthQuery(params) ||
+    !clientId ||
+    !scope?.length ||
+    scope.some((value) => !Object.values(Scope).includes(value as Scope))
+  ) {
+    return invalidRequest;
+  }
 
   let requestedClaims: string[];
   try {
     const claims = claimsSchema.parse(JSON.parse(params.get("claims") || "{}"));
-    requestedClaims = Object.keys(claims.userinfo ?? {});
+    // The signature is only checked on consent, so a hand-made link can put any text here.
+    requestedClaims = supportedClaims.filter((claim) => claim in (claims.userinfo ?? {}));
   } catch {
-    return { error: "invalid_request", error_description: "Invalid OpenID claims request.", status: 400 };
+    return invalidRequest;
   }
 
-  if (
-    !oauthQuery ||
-    !client_id ||
-    !scope?.length ||
-    scope.some((value) => !Object.values(Scope).includes(value as Scope))
-  ) {
+  const client = await db.query.oauthClient.findFirst({
+    where: (table, { eq }) => eq(table.clientId, clientId),
+    columns: {
+      clientId: true,
+      name: true,
+      uri: true,
+      icon: true,
+      tos: true,
+      policy: true,
+      disabled: true,
+      metadata: true
+    }
+  });
+  if (!client || client.disabled) {
     return {
-      error: "invalid_request",
-      error_description:
-        "This authorization request is incomplete or invalid. Please restart authorization from the app.",
-      status: 400
+      error: "This app is not available",
+      description: "It does not exist or has been disabled."
     };
   }
 
-  const oauthClientPublic = await auth.api.getOAuthClientPublic({
-    query: {
-      client_id // required,
-    },
-    // This endpoint requires session cookies.
-    headers: request.headers
-  });
-
-  if (!oauthClientPublic) {
-    return {
-      error: "invalid_client",
-      error_description: "Client not found.",
-      status: 400
-    };
-  }
-
-  const storedClient = await db.query.oauthClient.findFirst({
-    where: (client, { eq }) => eq(client.clientId, client_id),
-    columns: { metadata: true }
-  });
-  const oauthClient = {
-    ...oauthClientPublic,
-    ...((storedClient?.metadata ?? {}) as Partial<MCIDOAuthClient>)
-  };
+  const { description, verified } = (client.metadata ?? {}) as Pick<MCIDOAuthClient, "description" | "verified">;
 
   return {
-    oauthClient,
+    app: {
+      clientId: client.clientId,
+      name: client.name,
+      uri: client.uri,
+      icon: client.icon,
+      tos: client.tos,
+      policy: client.policy,
+      description,
+      verified
+    },
     scope,
-    requestedClaims,
-    oauthQuery
+    requestedClaims
   };
 }) satisfies PageServerLoad;

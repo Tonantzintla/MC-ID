@@ -1,93 +1,69 @@
+import { randomUUID } from "node:crypto";
+import { building, dev } from "$app/env";
+import { USESEND_API_KEY, USESEND_BASE_URL } from "$app/env/private";
+import { PUBLIC_BASE_URL } from "$app/env/public";
 import { Renderer, toPlainText } from "@better-svelte-email/server";
-import { usesend } from "./usesend";
-import appStyles from "#routes/layout.css?inline";
+import ky, { HTTPError } from "ky";
+import type { ComponentProps } from "svelte";
+import type ActionEmail from "#lib/emails/ActionEmail.svelte";
 
-interface EmailOptions {
-  to: string;
-  subject: string;
-  html: string;
-  from?: string;
-  retries?: number;
-  retryDelay?: number;
+const renderer = new Renderer();
+
+if (!dev && !building && !(USESEND_API_KEY && USESEND_BASE_URL)) {
+  console.error(
+    "[Mail] USESEND_API_KEY or USESEND_BASE_URL is not set: verification and password reset mails will fail."
+  );
 }
 
-const renderer = new Renderer({ customCSS: appStyles });
+async function sendEmail(to: string, subject: string, content: Omit<ComponentProps<typeof ActionEmail>, "baseUrl">) {
+  if (dev) return console.info(`[dev] Mail not sent: ${subject}\n${content.url}`);
+  if (!USESEND_API_KEY || !USESEND_BASE_URL) throw new Error("USESEND_API_KEY or USESEND_BASE_URL is not set");
 
-export class EmailService {
-  private static readonly DEFAULT_FROM = "MC-ID <no-reply@mc-id.com>";
-  private static readonly DEFAULT_RETRIES = 3;
-  private static readonly DEFAULT_RETRY_DELAY = 1000; // 1 second
+  // Loaded on use, because the CLI behind `pnpm auth:generate` imports this module and can't compile Svelte.
+  const { default: ActionEmail } = await import("#lib/emails/ActionEmail.svelte");
+  const html = await renderer.render(ActionEmail, { props: { ...content, baseUrl: PUBLIC_BASE_URL } });
 
-  static async sendEmail({
-    to,
-    subject,
-    html,
-    from = EmailService.DEFAULT_FROM,
-    retries = EmailService.DEFAULT_RETRIES,
-    retryDelay = EmailService.DEFAULT_RETRY_DELAY
-  }: EmailOptions): Promise<{ success: boolean; error?: string }> {
-    let lastError: Error | null = null;
-
-    if (!usesend) {
-      return {
-        success: false,
-        error: "Email service is not configured"
-      };
-    }
-
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      try {
-        const text = toPlainText(html);
-
-        const result = await usesend.emails.send({
-          to,
-          from,
-          subject,
-          html,
-          text
-        });
-
-        console.info(`Email sent successfully to ${to} (attempt ${attempt}):`, result);
-        return { success: true };
-      } catch (err) {
-        lastError = err instanceof Error ? err : new Error(String(err));
-        console.error(`Email send attempt ${attempt}/${retries} failed for ${to}:`, lastError);
-
-        if (attempt < retries) {
-          // Exponential backoff with jitter
-          const delay = retryDelay * Math.pow(2, attempt - 1) + Math.random() * 1000;
-          await new Promise((resolve) => setTimeout(resolve, delay));
-        }
-      }
-    }
-
-    return {
-      success: false,
-      error: lastError?.message || "Unknown error occurred while sending email"
-    };
-  }
-
-  static async sendVerificationEmail(email: string, verifyUrl: string, baseUrl: string) {
-    const { default: VerifyEmail } = await import("#lib/emails/EmailVerify.svelte");
-
-    const rendered = await renderer.render(VerifyEmail, { props: { baseUrl, verifyUrl } });
-
-    return EmailService.sendEmail({
-      to: email,
-      subject: "Verify your MC-ID email address",
-      html: rendered
+  try {
+    await ky.post(`${USESEND_BASE_URL}/api/v1/emails`, {
+      headers: { Authorization: `Bearer ${USESEND_API_KEY}`, "Idempotency-Key": randomUUID() },
+      json: { to, from: "MC-ID <no-reply@mc-id.com>", subject, html, text: toPlainText(html) },
+      retry: { methods: ["post"], retryOnTimeout: true },
+      totalTimeout: 30_000
     });
-  }
-
-  static async sendPasswordResetEmail(email: string, resetUrl: string, baseUrl: string) {
-    const { default: ResetPassword } = await import("#lib/emails/ResetPassword.svelte");
-
-    const rendered = await renderer.render(ResetPassword, { props: { baseUrl, resetUrl } });
-
-    return EmailService.sendEmail({
-      to: email,
-      subject: "Reset your MC-ID password",
-      html: rendered
-    });
+  } catch (error) {
+    // eslint-disable-next-line preserve-caught-error -- ky's error holds the request, so logs would show the API key and the link.
+    throw new Error(
+      `useSend did not accept the mail: ${error instanceof HTTPError ? `${error.response.status} ${JSON.stringify(error.data)}` : error}`
+    );
   }
 }
+
+export const sendVerificationEmail = (email: string, url: string) =>
+  sendEmail(email, "Verify your MC-ID email address", {
+    url,
+    preview: "Verify your email address for MC-ID",
+    heading: "Verify your email address",
+    intro: "Click the button to confirm this email address for your MC-ID account.",
+    action: "Verify email",
+    note: "If you did not ask for this, ignore this email."
+  });
+
+export const sendPasswordResetEmail = (email: string, url: string) =>
+  sendEmail(email, "Reset your MC-ID password", {
+    url,
+    preview: "Reset your password for MC-ID",
+    heading: "Reset your password",
+    intro: "We received a request to reset the password of your MC-ID account. Click the button to choose a new one.",
+    action: "Reset password",
+    note: "If you did not ask for this, ignore this email. Your password stays the same."
+  });
+
+export const sendEmailChangeConfirmation = (email: string, newEmail: string, url: string) =>
+  sendEmail(email, "Confirm the new email address for your MC-ID account", {
+    url,
+    preview: "Confirm the new email address for your MC-ID account",
+    heading: "Confirm your new email address",
+    intro: `We received a request to change the email address of your MC-ID account to ${newEmail}. Click the button to approve it. We then send a verification link to the new address.`,
+    action: "Approve change",
+    note: "If you did not ask for this, do not click the button. Change your password, because someone else may be logged in to your account."
+  });

@@ -1,16 +1,8 @@
-import { error, redirect } from "@sveltejs/kit";
+import { redirect } from "@sveltejs/kit";
 import { auth } from "#lib/server/auth";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async (event) => {
-  const response = await auth.api.signOut({
-    headers: event.request.headers
-  });
-
-  if (!response.success) {
-    console.error("Logout failed");
-    error(500, "Logout failed");
-  }
-
+  await auth.api.signOut({ headers: event.request.headers });
   redirect(307, "/login");
 };
