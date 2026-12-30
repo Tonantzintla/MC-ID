@@ -18,7 +18,6 @@
     }
   ],
   "settings": {
-    // Global workspace settings
     "git.autofetch": true,
   }
 }
