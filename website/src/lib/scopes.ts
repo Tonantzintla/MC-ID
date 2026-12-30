@@ -14,19 +14,19 @@ const scopes = [
     consentDescription: "Identify your MC-ID account"
   },
   {
-    label: cap(Scope.PROFILE),
+    label: "Profile",
     value: Scope.PROFILE,
     description: "Access to basic Minecraft profile information",
-    consentDescription: "Know which Minecraft accounts you own"
+    consentDescription: "See your display name, picture and linked Minecraft accounts"
   },
   {
-    label: cap(Scope.EMAIL),
+    label: "Email",
     value: Scope.EMAIL,
     description: "Access to email addresses",
     consentDescription: "Access your email address"
   },
   {
-    label: cap(Scope.CONNECTIONS),
+    label: "Connections",
     value: Scope.CONNECTIONS,
     description: "Access to connections; e.g. Discord",
     consentDescription: "Access your linked connections, e.g. Discord"
@@ -39,8 +39,7 @@ const scopes = [
   }
 ] as const;
 
-function cap(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
-}
+/** Claims an app can request by name. The provider ignores every other name. */
+const supportedClaims = ["sub", "name", "email", "email_verified", "accounts", "connections"];
 
-export { Scope, scopes };
+export { Scope, scopes, supportedClaims };
