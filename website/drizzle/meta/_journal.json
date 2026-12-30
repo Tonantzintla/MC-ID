@@ -50,6 +50,13 @@
       "when": 1798631534300,
       "tag": "0006_code-attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798664161513,
+      "tag": "0007_repair-app-metadata",
+      "breakpoints": true
     }
   ]
 }
