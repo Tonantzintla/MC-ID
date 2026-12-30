@@ -1,37 +1,7 @@
+import { loadZxcvbn } from "$ui/extras/password/zxcvbn";
 import type { ZxcvbnResult } from "@zxcvbn-ts/core";
 import { Context, watch } from "runed";
 import type { ReadableBoxedValues, WritableBoxedValues } from "svelte-toolbelt";
-
-type ZxcvbnCoreModule = typeof import("@zxcvbn-ts/core");
-type ZxcvbnRunner = InstanceType<ZxcvbnCoreModule["ZxcvbnFactory"]>;
-
-let zxcvbnRunnerPromise: Promise<ZxcvbnRunner> | null = null;
-
-const loadZxcvbnRunner = async (): Promise<ZxcvbnRunner> => {
-  if (zxcvbnRunnerPromise) return zxcvbnRunnerPromise;
-
-  return Promise.all([
-    import("@zxcvbn-ts/core"),
-    import("@zxcvbn-ts/language-common"),
-    import("@zxcvbn-ts/language-en")
-  ])
-    .then(([core, common, en]) => {
-      const options = {
-        translations: en.translations,
-        graphs: common.adjacencyGraphs,
-        dictionary: {
-          ...common.dictionary,
-          ...en.dictionary
-        }
-      };
-
-      return new core.ZxcvbnFactory(options);
-    })
-    .catch((error: unknown) => {
-      zxcvbnRunnerPromise = null;
-      throw error;
-    });
-};
 
 type PasswordRootStateProps = WritableBoxedValues<{
   hidden: boolean;
@@ -57,7 +27,7 @@ const defaultPasswordState: PasswordState = {
 };
 
 class PasswordRootState {
-  passwordState = $state(defaultPasswordState);
+  passwordState = $state({ ...defaultPasswordState });
   strength = $state<ZxcvbnResult | undefined>(undefined);
   strengthLoading = $state(false);
   #requestId = 0;
@@ -81,7 +51,7 @@ class PasswordRootState {
     this.strengthLoading = true;
 
     try {
-      const zxcvbn = await loadZxcvbnRunner();
+      const zxcvbn = await loadZxcvbn();
       const result = zxcvbn.check(password);
       if (requestId !== this.#requestId) return;
 

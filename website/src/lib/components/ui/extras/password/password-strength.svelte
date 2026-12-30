@@ -33,7 +33,7 @@
 
 <Meter.Root
   value={score}
-  class={cn("relative h-[6px] w-full gap-1 overflow-hidden rounded-full bg-accent", className)}
+  class={cn("relative h-[6px] w-full gap-1 overflow-hidden rounded-full bg-muted", className)}
   min={0}
   max={4}>
   <div class={cn("h-full transition-all duration-500", color({ score }))} style="width: {(score / 4) * 100}%;"></div>

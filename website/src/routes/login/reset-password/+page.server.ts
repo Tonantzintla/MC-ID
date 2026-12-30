@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { superValidate } from "sveltekit-superforms";
 import { zod } from "sveltekit-superforms/adapters/zod4";
-import { auth } from "#lib/server/auth";
+import { authRequest } from "#lib/server/auth-request";
 import type { Actions, PageServerLoad } from "./$types";
 import { resetPasswordFormSchema } from "./schema";
 
@@ -14,43 +14,16 @@ export const load = (async () => {
 export const actions: Actions = {
   reset: async (event) => {
     const form = await superValidate(event, zod(resetPasswordFormSchema));
-    try {
-      if (!form.valid) {
-        return fail(400, {
-          form
-        });
-      }
+    if (!form.valid) return fail(400, { form });
 
-      const data = await auth.api.resetPassword({
-        body: {
-          newPassword: form.data["confirm-password"],
-          token: form.data.token
-        }
-      });
+    const result = await authRequest(
+      event,
+      "/reset-password",
+      { newPassword: form.data["new-password"], token: form.data.token },
+      "Could not reset your password. Please try again."
+    );
+    if (result.error) return fail(result.status, { form, error: result.error });
 
-      if (!data) {
-        console.error("No data returned during password reset");
-        return fail(400, {
-          form,
-          error: "Failed to reset password"
-        });
-      }
-    } catch (err) {
-      if (err instanceof Error) {
-        console.error("Error during password reset:", err.message);
-        return fail(500, {
-          form,
-          error: err?.message ?? "Internal server error during password reset"
-        });
-      } else {
-        console.error("Unexpected error during password reset:", err);
-        return fail(500, {
-          form,
-          error: "Internal server error during password reset"
-        });
-      }
-    }
-
-    redirect(303, "/login?reset=success");
+    redirect(303, "/login");
   }
 };
