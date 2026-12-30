@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres
+    image: postgres:18
     restart: unless-stopped
     ports:
       - ${DB_PORT:-5432}:5432
