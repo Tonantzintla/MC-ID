@@ -1,81 +1,71 @@
 package com.mcid.auth.api;
 
+import com.google.gson.Gson;
 import com.mcid.auth.api.exceptions.PlayerCodeNotFoundException;
-import com.mcid.auth.api.exceptions.PluginApiException;
-import com.mcid.auth.api.exceptions.PluginApiResponseException;
 import com.mcid.auth.api.exceptions.PluginApiUnauthorizedException;
 import com.mcid.auth.api.responses.PlayerCodeResponse;
 import com.mcid.auth.config.ConfigLoader;
 import org.slf4j.Logger;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public class ApiHandler {
-    private static final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final HttpClient httpClient = HttpClient.newHttpClient();
+    private static final Gson gson = new Gson();
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(3);
     private final URI apiEndpoint;
-    private final String apiKey;
-    private final Logger logger;
+    private final HttpRequest.Builder requestTemplate;
 
     public ApiHandler(ConfigLoader configLoader, Logger logger) {
-        this.logger = logger;
-        String baseUrl = configLoader.getConfig().getString("api-endpoint");
+        String baseUrl = configLoader.getHttpUrl("api-endpoint").toString();
         if (!baseUrl.endsWith("/")) {
             baseUrl += "/";
         }
         this.apiEndpoint = URI.create(baseUrl + "api/v1/plugin/");
-        this.apiKey = configLoader.getConfig().getString("api-key");
+
+        String apiKey = configLoader.getConfig().getString("api-key", "").trim();
+        if (apiKey.isEmpty() || "ABC123".equals(apiKey)) {
+            throw new IllegalArgumentException("config.yml must contain a valid api-key");
+        }
+        // Set here so that a key with illegal header characters fails at startup, not during a login.
+        this.requestTemplate = HttpRequest.newBuilder()
+                .header("X-API-Key", apiKey)
+                .timeout(REQUEST_TIMEOUT);
 
         logger.info("Initialized API at: {}", apiEndpoint);
-
     }
 
-    public CompletableFuture<PlayerCodeResponse> getPlayerCode(java.util.UUID playerUuid) {
+    public CompletableFuture<PlayerCodeResponse> getPlayerCode(UUID playerUuid) {
         URI route = apiEndpoint.resolve("code/" + playerUuid.toString().replace("-", ""));
 
-        HttpRequest httpRequest = HttpRequest.newBuilder()
-                .uri(route)
-                .header("X-API-Key", apiKey)
-                .GET()
-                .timeout(REQUEST_TIMEOUT)
-                .build();
-
-        return httpClient.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString())
+        return httpClient.sendAsync(requestTemplate.copy().uri(route).build(), HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> parseResponse(playerUuid, response.statusCode(), response.body()));
     }
 
-    private PlayerCodeResponse parseResponse(java.util.UUID playerUuid, int statusCode, String responseBody) {
+    static PlayerCodeResponse parseResponse(UUID playerUuid, int statusCode, String responseBody) {
         if (statusCode == 200) {
-            try {
-                PlayerCodeResponse data = objectMapper.readValue(responseBody, PlayerCodeResponse.class);
-                if (data.getCodes() == null || data.getCodes().isEmpty()) {
-                    throw new PluginApiResponseException("API returned no verification codes.");
-                }
-                for (PlayerCodeResponse.AppCode appCode : data.getCodes()) {
-                    String code = appCode == null ? null : appCode.getCode();
-                    String app = appCode == null ? null : appCode.getApp();
-                    if (code == null || !code.matches("\\d{6}")) {
-                        throw new PluginApiResponseException("API returned an invalid verification code.");
-                    }
-                    // The player decides where a code belongs from this name: refuse anything that isn't a plain short label.
-                    if (app == null || !app.matches("[A-Za-z0-9 ._'()-]{1,40}")) {
-                        throw new PluginApiResponseException("API returned an invalid app name.");
-                    }
-                }
-                return data;
-            } catch (JacksonException e) {
-                throw new PluginApiResponseException("Failed to parse API response.", e);
+            PlayerCodeResponse data = gson.fromJson(responseBody, PlayerCodeResponse.class);
+            if (data == null || data.codes() == null || data.codes().isEmpty()) {
+                throw new IllegalStateException("API returned no verification codes.");
             }
+            for (PlayerCodeResponse.AppCode appCode : data.codes()) {
+                String code = appCode == null ? null : appCode.code();
+                String app = appCode == null ? null : appCode.app();
+                if (code == null || !code.matches("\\d{6}")) {
+                    throw new IllegalStateException("API returned an invalid verification code.");
+                }
+                // The player decides where a code belongs from this name: refuse anything that isn't a plain short label.
+                if (app == null || !app.matches("[A-Za-z0-9 ._'()-]{1,40}")) {
+                    throw new IllegalStateException("API returned an invalid app name.");
+                }
+            }
+            return data;
         }
 
         if (statusCode == 404) {
@@ -86,7 +76,6 @@ public class ApiHandler {
             throw new PluginApiUnauthorizedException("API credentials were rejected with status " + statusCode + '.');
         }
 
-        logger.warn("MC-ID API returned unexpected status {} for {}", statusCode, playerUuid);
-        throw new PluginApiException("API error: Status " + statusCode);
+        throw new IllegalStateException("API error: Status " + statusCode);
     }
 }
