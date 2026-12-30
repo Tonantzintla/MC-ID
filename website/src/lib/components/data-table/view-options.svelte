@@ -5,7 +5,7 @@
   import type { RowData, Table } from "@tanstack/svelte-table";
   import type { DataTableFeatures } from "./features";
 
-  let { table }: { table: Table<DataTableFeatures, TData> } = $props();
+  const { table }: { table: Table<DataTableFeatures, TData> } = $props();
 </script>
 
 <DropdownMenu.Root>
@@ -23,9 +23,9 @@
       <DropdownMenu.Separator />
       {#each table
         .getAllColumns()
-        .filter((col) => typeof col.accessorFn !== "undefined" && col.getCanHide()) as column (column)}
+        .filter((col) => typeof col.accessorFn !== "undefined" && col.getCanHide()) as column (column.id)}
         <DropdownMenu.CheckboxItem bind:checked={() => column.getIsVisible(), (v) => column.toggleVisibility(!!v)}>
-          <span class="capitalize">{column.id}</span>
+          {column.id}
         </DropdownMenu.CheckboxItem>
       {/each}
     </DropdownMenu.Group>

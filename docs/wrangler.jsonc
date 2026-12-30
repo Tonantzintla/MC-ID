@@ -3,6 +3,7 @@
   "name": "mc-id-docs",
   "compatibility_date": "2026-04-14",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   }
 }

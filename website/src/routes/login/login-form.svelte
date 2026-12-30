@@ -7,38 +7,35 @@
   import * as Password from "$ui/extras/password";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
+  import { Spinner } from "$ui/spinner";
   import Key from "@lucide/svelte/icons/key";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
   import { zodClient } from "sveltekit-superforms/adapters/zod4";
   import { authClient } from "#lib/auth-client";
   import { getOAuthQuery } from "#lib/oauth-query";
+  import { toastEnhance } from "#lib/toast";
   import { loginFormSchema, type LoginFormSchema } from "./schema";
 
-  const {
-    data,
-    handleSignUpButtonClick
-  }: { data: { loginForm: SuperValidated<Infer<LoginFormSchema>> }; handleSignUpButtonClick: () => void } = $props();
+  const { data, onSignUp }: { data: { loginForm: SuperValidated<Infer<LoginFormSchema>> }; onSignUp: () => void } =
+    $props();
 
   const oauthQuery = $derived(getOAuthQuery(page.url.searchParams));
-
-  let toastLoading = $state<number | string>();
 
   const form = untrack(() =>
     superForm(data.loginForm, {
       validators: zodClient(loginFormSchema),
       dataType: "json",
-      timeoutMs: 2000,
       validationMethod: "onblur"
     })
   );
 
-  const { form: formData, enhance, tainted, isTainted, submitting, timeout } = form;
+  const { form: formData, enhance, tainted, isTainted, submitting } = form;
 
   async function signInWithPasskey(autoFill = false) {
-    await authClient.signIn.passkey({
+    let reported = false;
+    const request = authClient.signIn.passkey({
       autoFill,
       fetchOptions: {
         onSuccess: ({ data }) => {
@@ -48,21 +45,22 @@
             void goto(resolve("dashboard"));
           }
         },
-        onError: (error) => {
-          console.error("Failed to login with passkey", error);
-          toast.error(`Failed to login with passkey: ${error.error.message}`);
+        onError: ({ error }) => {
+          reported = true;
+          toast.error(
+            error.error === "invalid_signature"
+              ? "This sign-in request has expired. Go back to the app and try again."
+              : "Could not log in with this passkey. Try again or use your password."
+          );
         }
       }
     });
-  }
-
-  $effect(() => {
-    if ($timeout && toastLoading !== undefined) {
-      toast.loading("It's taking longer than expected to log you in...", {
-        id: toastLoading
-      });
+    // onError only covers the last request, so earlier failures would end silently.
+    const { error } = await request.catch((error: unknown) => ({ error }));
+    if (error && !autoFill && !reported) {
+      toast.error("Passkey login did not finish. Try again or use your password.");
     }
-  });
+  }
 
   onMount(() => {
     let disposed = false;
@@ -83,38 +81,23 @@
 
 <Card.Root class="bg-background">
   <Card.Header>
-    <Card.Title>Login</Card.Title>
-    <Card.Description>Enter your MC-ID credentials below to login to your account</Card.Description>
+    <Card.Title>Log In</Card.Title>
+    <Card.Description>Enter your MC-ID credentials below to log in to your account</Card.Description>
   </Card.Header>
   <Card.Content class="space-y-2">
     <form
       method="POST"
       action={`?/login${oauthQuery ? `&${oauthQuery}` : ""}`}
-      use:enhance={{
-        onSubmit: async () => {
-          toastLoading = toast.loading("Logging you in...");
-        },
-        onResult: async () => {
-          setTimeout(() => toast.dismiss(toastLoading), 300);
-        },
-        onUpdate: async ({ result }) => {
-          if (result.type === "success") {
-            toast.success("Logged in successfully!");
-          } else {
-            toast.error(result.data.error ?? "Failed to login. Please check your credentials.");
-          }
-        },
-        onError: async () => {
-          toast.error("Something went wrong while trying to login.");
-        }
-      }}
+      use:enhance={toastEnhance({
+        loading: "Logging you in...",
+        error: "Could not log you in. Please try again."
+      })}
       class="relative mx-auto flex h-1/2 max-w-md flex-col justify-center gap-y-2 self-center px-4 md:px-0">
       <Form.Field {form} name="email">
         <Form.Control>
           {#snippet children({ props })}
-            <Form.Label for={props.name}>Email</Form.Label>
-            <Form.Description>This is your <span class="font-semibold">MC-ID</span> email.</Form.Description>
-            <Input {...props} bind:value={$formData.email} type="text" autocomplete="email webauthn" />
+            <Form.Label>Email</Form.Label>
+            <Input {...props} bind:value={$formData.email} type="email" autocomplete="email webauthn" />
             <Form.FieldErrors variant="single" />
           {/snippet}
         </Form.Control>
@@ -122,7 +105,7 @@
       <Form.Field {form} name="current-password">
         <Form.Control>
           {#snippet children({ props })}
-            <Form.Label for={props.name}>Password</Form.Label>
+            <Form.Label>Password</Form.Label>
             <Form.Description>
               This is your <span class="font-semibold">MC-ID</span> password.
             </Form.Description>
@@ -141,44 +124,37 @@
       </Form.Field>
 
       <Form.Button disabled={!isTainted($tainted) || $submitting}>
-        {#if !$submitting}
-          Login
-        {:else}
-          <LoaderCircle class="h-4 w-4 animate-spin" />
-        {/if}
+        {#if $submitting}<Spinner data-icon="inline-start" />{/if}
+        Log In
       </Form.Button>
     </form>
 
     <div class="flex flex-col items-center justify-center gap-y-2 px-4 md:px-0">
-      <span class="w-full text-center text-sm opacity-50">Or</span>
-      <Button
-        class="w-full"
-        variant="outline"
-        data-disabled={$submitting}
-        data-sveltekit-preload-data="tap"
-        onclick={async () => await signInWithPasskey()}>
-        <Key
-          class="pointer-events-none h-6 w-auto transition-opacity duration-300 select-none group-hover:opacity-70" />
-        Login with Passkey
+      <span class="w-full text-center text-sm text-muted-foreground">Or</span>
+      <Button class="w-full" variant="outline" disabled={$submitting} onclick={() => signInWithPasskey()}>
+        <Key />
+        Log In with Passkey
       </Button>
     </div>
   </Card.Content>
   <Card.Footer class="flex flex-col items-center justify-center gap-y-2">
     <p class="w-full text-center text-sm">
-      <span class="opacity-50">Don't have an account?</span>
+      <span class="text-muted-foreground">Don't have an account?</span>
       <Button
         variant="link"
-        onclick={handleSignUpButtonClick}
-        class={`inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100 ${$submitting ? "pointer-events-none cursor-default" : ""}`}>
+        onclick={onSignUp}
+        disabled={$submitting}
+        class="inline-block p-0 underline underline-offset-2">
         Sign up
       </Button>
     </p>
     <p class="w-full text-center text-sm">
-      <span class="opacity-50"> Forgot your password? </span>
+      <span class="text-muted-foreground">Forgot your password?</span>
       <Button
         variant="link"
         href={resolve("login/forgot-password")}
-        class={`inline-block p-0 underline underline-offset-2 opacity-50 transition-opacity duration-300 hover:opacity-100 ${$submitting ? "pointer-events-none cursor-default" : ""}`}>
+        disabled={$submitting}
+        class="inline-block p-0 underline underline-offset-2">
         Reset Password
       </Button>
     </p>

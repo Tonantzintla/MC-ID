@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Website and docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node and pnpm
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Lint and type-check website
+        run: pnpm --filter mc-id-website lint
+
+      - name: Test website
+        run: pnpm --filter mc-id-website test
+
+      - name: Build website
+        run: pnpm --filter mc-id-website build
+
+      - name: Lint docs
+        run: pnpm --filter mc-id-docs lint
+
+      - name: Build docs
+        run: pnpm --filter mc-id-docs build
+
+  plugin:
+    name: Plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: 25
+          distribution: temurin
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        working-directory: plugin
+        run: ./gradlew build

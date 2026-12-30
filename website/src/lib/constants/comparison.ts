@@ -6,14 +6,16 @@ export interface Provider {
   id: string;
   name: string;
   url?: string;
-  summary: string;
+  /** Left out for MC-ID, which /compare does not describe. */
+  summary?: string;
   points: { text: string; source?: { label: string; href: string } }[];
 }
 
 export interface Feature {
   label: string;
-  // Whether `true` is the good answer, so the UI can tell a win from a loss.
-  goodWhen: boolean;
+  /** The answer that counts as a win. Default: true. */
+  goodWhen?: boolean;
+  onHomepage?: true;
   values: Record<string, Verdict>;
 }
 
@@ -21,9 +23,6 @@ export const providers: Provider[] = [
   {
     id: "mc-id",
     name: "MC-ID",
-    url: "https://mc-id.com",
-    summary:
-      "Our OpenID Connect provider. Players join our Minecraft server with their normal game and type in the code it gives them.",
     points: []
   },
   {
@@ -146,7 +145,7 @@ export const providers: Provider[] = [
 export const features: Feature[] = [
   {
     label: "How the player proves ownership",
-    goodWhen: true,
+    onHomepage: true,
     values: {
       "mc-id": "Joins a server",
       "mc-auth-com": "Joins a server",
@@ -158,6 +157,7 @@ export const features: Feature[] = [
   },
   {
     label: "Your app can act as the player",
+    onHomepage: true,
     goodWhen: false,
     values: {
       "mc-id": false,
@@ -170,6 +170,7 @@ export const features: Feature[] = [
   },
   {
     label: "Approval needed before you can use it",
+    onHomepage: true,
     goodWhen: false,
     values: {
       "mc-id": false,
@@ -182,7 +183,7 @@ export const features: Feature[] = [
   },
   {
     label: "Works with standard OpenID Connect libraries",
-    goodWhen: true,
+    onHomepage: true,
     values: {
       "mc-id": true,
       "mc-auth-com": "OAuth 2.0 only",
@@ -194,7 +195,6 @@ export const features: Feature[] = [
   },
   {
     label: "Signed ID token",
-    goodWhen: true,
     values: {
       "mc-id": "EdDSA",
       "mc-auth-com": false,
@@ -206,7 +206,6 @@ export const features: Feature[] = [
   },
   {
     label: "PKCE",
-    goodWhen: true,
     values: {
       "mc-id": "Required",
       "mc-auth-com": false,
@@ -218,7 +217,6 @@ export const features: Feature[] = [
   },
   {
     label: "Refresh tokens",
-    goodWhen: true,
     values: {
       "mc-id": true,
       "mc-auth-com": false,
@@ -230,7 +228,6 @@ export const features: Feature[] = [
   },
   {
     label: "Data your app gets",
-    goodWhen: true,
     values: {
       "mc-id": "Minecraft accounts, email, Discord",
       "mc-auth-com": "UUID, name, skin",
@@ -242,7 +239,6 @@ export const features: Feature[] = [
   },
   {
     label: "Several Minecraft accounts per user",
-    goodWhen: true,
     values: {
       "mc-id": true,
       "mc-auth-com": false,
@@ -254,7 +250,7 @@ export const features: Feature[] = [
   },
   {
     label: "Players can see and revoke apps",
-    goodWhen: true,
+    onHomepage: true,
     values: {
       "mc-id": true,
       "mc-auth-com": false,
@@ -266,7 +262,6 @@ export const features: Feature[] = [
   },
   {
     label: "Server-to-server (headless) API",
-    goodWhen: true,
     values: {
       "mc-id": true,
       "mc-auth-com": "Undocumented",
@@ -278,7 +273,6 @@ export const features: Feature[] = [
   },
   {
     label: "Open source",
-    goodWhen: true,
     values: {
       "mc-id": "GPL-3.0",
       "mc-auth-com": "LGPL-3.0",
@@ -290,7 +284,6 @@ export const features: Feature[] = [
   },
   {
     label: "Price",
-    goodWhen: true,
     values: {
       "mc-id": "Free",
       "mc-auth-com": "Free",

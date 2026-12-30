@@ -1,10 +1,3 @@
-<script lang="ts" module>
-  export const boolean = [
-    { label: "Yes", value: true },
-    { label: "No", value: false }
-  ];
-</script>
-
 <script lang="ts" generics="TData extends RowData, TValue extends CellData">
   import { Badge } from "$ui/badge";
   import { Button } from "$ui/button";
@@ -14,27 +7,19 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import CirclePlusIcon from "@lucide/svelte/icons/circle-plus";
   import type { CellData, Column, RowData } from "@tanstack/svelte-table";
-  import type { Component } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
   import { cn } from "#lib/utils";
   import type { DataTableFeatures } from "./features";
 
   const {
     column,
-    title,
     options
   }: {
     column: Column<DataTableFeatures, TData, TValue>;
-    title: string;
-    options: {
-      label: string;
-      value: unknown;
-      icon?: Component;
-    }[];
+    options: { label: string; value: string }[];
   } = $props();
 
-  const facets = $derived(column?.getFacetedUniqueValues());
-  const selectedValues = $derived(new SvelteSet(column?.getFilterValue() as unknown[]));
+  const facets = $derived(column.getFacetedUniqueValues());
+  const selectedValues = $derived((column.getFilterValue() as string[] | undefined) ?? []);
 </script>
 
 <Popover.Root>
@@ -42,22 +27,16 @@
     {#snippet child({ props })}
       <Button {...props} variant="outline" size="sm" class="border-dashed">
         <CirclePlusIcon />
-        {title}
-        {#if selectedValues.size > 0}
+        {column.id}
+        {#if selectedValues.length > 0}
           <Separator orientation="vertical" class="mx-2 h-4" />
-          <Badge variant="secondary" class="rounded-sm px-1 lg:hidden">
-            <span class="font-normal">{selectedValues.size}</span>
-          </Badge>
+          <Badge variant="secondary" class="rounded-sm px-1 font-normal lg:hidden">{selectedValues.length}</Badge>
           <div class="hidden space-x-1 lg:flex">
-            {#if selectedValues.size > 2}
-              <Badge variant="secondary" class="rounded-sm px-1">
-                <span class="font-normal">{selectedValues.size} selected</span>
-              </Badge>
+            {#if selectedValues.length > 2}
+              <Badge variant="secondary" class="rounded-sm px-1 font-normal">{selectedValues.length} selected</Badge>
             {:else}
-              {#each options.filter((opt) => selectedValues.has(opt.value)) as option (option)}
-                <Badge variant="secondary" class="rounded-sm px-1">
-                  <span class="font-normal">{option.label}</span>
-                </Badge>
+              {#each options.filter((opt) => selectedValues.includes(opt.value)) as option (option.value)}
+                <Badge variant="secondary" class="rounded-sm px-1 font-normal">{option.label}</Badge>
               {/each}
             {/if}
           </div>
@@ -67,22 +46,19 @@
   </Popover.Trigger>
   <Popover.Content class="w-50 p-0" align="start">
     <Command.Root>
-      <Command.Input placeholder={title} />
+      <Command.Input placeholder={column.id} />
       <Command.List>
         <Command.Empty>No results found.</Command.Empty>
         <Command.Group>
-          {#each options as option (option)}
-            {@const isSelected = selectedValues.has(option.value)}
+          {#each options as option (option.value)}
+            {@const isSelected = selectedValues.includes(option.value)}
             <Command.Item
-              onSelect={() => {
-                if (isSelected) {
-                  selectedValues.delete(option.value);
-                } else {
-                  selectedValues.add(option.value);
-                }
-                const filterValues = Array.from(selectedValues);
-                column?.setFilterValue(filterValues.length ? filterValues : undefined);
-              }}>
+              onSelect={() =>
+                column.setFilterValue(
+                  isSelected
+                    ? selectedValues.filter((value) => value !== option.value)
+                    : [...selectedValues, option.value]
+                )}>
               <div
                 class={cn(
                   "me-2 flex size-4 items-center justify-center rounded-sm border border-primary",
@@ -90,13 +66,8 @@
                 )}>
                 <CheckIcon class="size-4" />
               </div>
-              {#if option.icon}
-                {@const Icon = option.icon}
-                <Icon class="text-muted-foreground" />
-              {/if}
-
               <span>{option.label}</span>
-              {#if facets?.get(option.value)}
+              {#if facets.get(option.value)}
                 <span class="ms-auto flex size-4 items-center justify-center font-mono text-xs">
                   {facets.get(option.value)}
                 </span>
@@ -104,10 +75,10 @@
             </Command.Item>
           {/each}
         </Command.Group>
-        {#if selectedValues.size > 0}
+        {#if selectedValues.length > 0}
           <Command.Separator />
           <Command.Group>
-            <Command.Item onSelect={() => column?.setFilterValue(undefined)} class="justify-center text-center">
+            <Command.Item onSelect={() => column.setFilterValue(undefined)} class="justify-center text-center">
               Clear filters
             </Command.Item>
           </Command.Group>

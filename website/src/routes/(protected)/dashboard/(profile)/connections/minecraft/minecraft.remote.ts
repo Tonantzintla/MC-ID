@@ -1,188 +1,162 @@
+import { router } from "$api/router";
+import { MinecraftUUIDStrictSchema, VerificationCodeSchema } from "$api/schemas/common";
+import { MCID_API_KEY } from "$app/env/private";
 import { command, getRequestEvent, query } from "$app/server";
-import { error, isHttpError } from "@sveltejs/kit";
+import { createRouterClient, ORPCError } from "@orpc/server";
+import { error } from "@sveltejs/kit";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPError } from "ky";
 import { z } from "zod";
 import { db } from "#db";
-import { MCIDky, minecraftKy } from "#lib/customKy";
+import { minecraftKy } from "#lib/custom-ky";
 import { auth } from "#lib/server/auth";
-import { lockUsers } from "#lib/server/lock-users";
-import { minecraftAccount } from "#lib/shared/db/schema";
-import { readErrorBody } from "#lib/utils";
-import { username as usernameSchema } from "./schema";
+import { lockUsers, type Tx } from "#lib/server/lock-users";
+import { minecraftAccount, user } from "#lib/shared/db/schema";
+import { limitCalls } from "./rate-limit";
+import { usernameSchema } from "./schema";
 
-const requestCodeSchema = z.object({
-  username: usernameSchema
+const api = createRouterClient(router, {
+  context: { reqHeaders: new Headers({ "X-API-Key": MCID_API_KEY ?? "" }) }
 });
 
 export const minecraftAccounts = query(async () => {
   const { locals } = getRequestEvent();
   if (!locals.user) error(401, "Unauthorized");
 
-  try {
-    const accounts = await db.query.minecraftAccount.findMany({
-      where: eq(minecraftAccount.userId, locals.user.id),
-      orderBy: (mc, { desc }) => [desc(mc.createdAt)]
-    });
-
-    return accounts;
-  } catch (err) {
-    console.error("Error fetching Minecraft accounts:", err);
-    error(500, "Internal server error while fetching Minecraft accounts");
-  }
+  return db.query.minecraftAccount.findMany({
+    where: eq(minecraftAccount.userId, locals.user.id),
+    orderBy: (mc, { desc }) => [desc(mc.primary), desc(mc.createdAt)]
+  });
 });
 
-export const requestCode = command(requestCodeSchema, async ({ username }) => {
+/** Returns the player's UUID, which verifyCode needs next to the code. */
+export const requestCode = command(usernameSchema, async (username) => {
   const { locals } = getRequestEvent();
   if (!locals.user) error(401, "Unauthorized");
-  try {
-    const userData = await minecraftKy(`minecraft/profile/lookup/name/${username}`).json<{
-      // https://minecraft.wiki/w/Mojang_API#Query_player's_UUID
-      id: string; // UUID of the player
-      name: string; // Name of the player, case sensitive.
-      legacy?: boolean; // Included in response if the account has not migrated to Mojang account.
-      demo?: boolean; // Included in response if the account does not own the game.
-    }>();
+  limitCalls(locals.user.id);
 
-    const hasAccount = await db
-      .$count(
-        minecraftAccount,
-        and(eq(minecraftAccount.uuid, userData.id), eq(minecraftAccount.userId, locals.user.id))
-      )
-      .then((count) => count > 0);
-
-    if (hasAccount) {
-      console.info(`An account with the username ${username} is already linked.`);
-      return {
-        success: false,
-        message: `An account with the username ${username} is already linked.`,
-        status: 400
-      };
-    }
-
-    const response = await MCIDky.post("v1/codes/request", {
-      body: JSON.stringify({
-        uuid: userData.id
-      })
-    });
-
-    if (!response.ok) {
-      const errorData = await readErrorBody(response);
-      console.error(`Failed to request code for username ${username}:`, errorData);
-      error(400, `Failed to request code for username ${username}`);
-    }
-
-    return {
-      success: true,
-      message: `Code requested successfully for username ${username}`
-    };
-  } catch (err) {
-    if (err instanceof HTTPError) {
-      const errorData = err.data;
-
-      if (err.response.status === 404) {
-        console.error(`Couldn't find any player with name ${username}`, errorData);
-        error(404, `Couldn't find any player with the name ${username}`);
+  const { id: uuid } = await minecraftKy(`minecraft/profile/lookup/name/${username}`)
+    .json<{ id: string }>()
+    .catch((err) => {
+      if (err instanceof HTTPError && err.response.status === 404) {
+        error(404, `There is no Minecraft player named ${username}. Check the spelling.`);
       }
-      console.error(`HTTP error requesting code for username ${username}:`, {
-        status: err.response.status,
-        errorData
-      });
-      error(400, `Something went wrong while requesting code for the username ${username}`);
-    }
-    console.error(`Error requesting code for username ${username}:`, err);
-    error(500, `Internal server error while requesting code for the username ${username}`);
-  }
+      throw err;
+    });
+
+  const alreadyLinked = await db.$count(
+    minecraftAccount,
+    and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, locals.user.id))
+  );
+  if (alreadyLinked) error(409, `${username} is already linked to your MC-ID account.`);
+
+  await api.codes.request({ uuid });
+  return uuid;
 });
 
-export const unlinkAccount = command(z.object({ uuid: z.string() }), async ({ uuid }) => {
-  const { locals } = getRequestEvent();
-  if (!locals.user) error(401, "Unauthorized");
-
-  try {
+export const verifyCode = command(
+  z.object({ uuid: MinecraftUUIDStrictSchema, code: VerificationCodeSchema }),
+  async (input) => {
+    const { locals, request } = getRequestEvent();
+    if (!locals.user) error(401, "Unauthorized");
     const userId = locals.user.id;
-    const result = await db.transaction(async (tx) => {
-      await lockUsers(tx, [userId]);
+    limitCalls(userId);
 
-      // Check if the account exists and is primary
-      const account = await tx.query.minecraftAccount.findFirst({
-        where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, userId))
-      });
-
-      if (!account) {
-        error(404, "Minecraft account not found or does not belong to the user");
+    const { userId: uuid, username } = await api.codes.verify(input).catch((err) => {
+      if (err instanceof ORPCError && err.code === "CODE_EXPIRED") {
+        error(400, "That code is wrong or has expired. Check it, or get a new one.");
       }
-
-      if (account.primary) {
-        return {
-          success: false,
-          message: "Cannot delete primary Minecraft account. Please set another account as primary first.",
-          status: 400
-        };
-      }
-
-      await tx.delete(minecraftAccount).where(eq(minecraftAccount.id, account.id));
-      return null;
+      throw err;
     });
-    if (result) return result;
 
-    minecraftAccounts().refresh();
+    const { transferred, isPrimary } = await db.transaction(async (tx) => {
+      const owner = await tx.query.minecraftAccount.findFirst({
+        where: eq(minecraftAccount.uuid, uuid),
+        columns: { userId: true }
+      });
+      await lockUsers(tx, owner ? [userId, owner.userId] : [userId]);
 
-    return {
-      success: true,
-      message: "Minecraft account unlinked successfully"
-    };
-  } catch (err) {
-    if (isHttpError(err)) throw err;
-    console.error("Error unlinking Minecraft account:", err);
-    error(500, "Internal server error while unlinking Minecraft account");
+      // Re-read under the lock: another request may have moved the account in between.
+      const existing = await tx.query.minecraftAccount.findFirst({ where: eq(minecraftAccount.uuid, uuid) });
+      if (existing?.userId === userId) return { transferred: false, isPrimary: false };
+      if (existing && existing.userId !== owner?.userId) {
+        error(409, `${username} was linked to someone else in the meantime. Get a new code and try again.`);
+      }
+
+      if (existing) {
+        console.info(`Minecraft account ${uuid} moves from user ${existing.userId} to user ${userId}`);
+        await tx.delete(minecraftAccount).where(eq(minecraftAccount.id, existing.id));
+        if (existing.primary) await promoteNewestAccount(tx, existing.userId);
+      }
+
+      const primaryCount = await tx.$count(
+        minecraftAccount,
+        and(eq(minecraftAccount.userId, userId), eq(minecraftAccount.primary, true))
+      );
+      const isPrimary = primaryCount === 0;
+      await tx.insert(minecraftAccount).values({ userId, uuid, username, primary: isPrimary });
+
+      return { transferred: !!existing, isPrimary };
+    });
+
+    if (isPrimary) await auth.api.updateUser({ headers: request.headers, body: { name: username } });
+
+    return { transferred };
   }
+);
+
+export const unlinkAccount = command(z.string(), async (uuid) => {
+  const { locals } = getRequestEvent();
+  if (!locals.user) error(401, "Unauthorized");
+  const userId = locals.user.id;
+
+  await db.transaction(async (tx) => {
+    const account = await lockOwnAccount(tx, userId, uuid);
+    if (account.primary) error(409, "Make another account primary before you unlink this one.");
+
+    await tx.delete(minecraftAccount).where(eq(minecraftAccount.id, account.id));
+  });
+
+  void minecraftAccounts().refresh();
 });
 
-export const makePrimary = command(z.object({ uuid: z.string() }), async ({ uuid }) => {
+export const makePrimary = command(z.string(), async (uuid) => {
   const { locals, request } = getRequestEvent();
   if (!locals.user) error(401, "Unauthorized");
+  const userId = locals.user.id;
 
-  try {
-    const userId = locals.user.id;
-    const account = await db.transaction(async (tx) => {
-      await lockUsers(tx, [userId]);
+  const { username } = await db.transaction(async (tx) => {
+    const account = await lockOwnAccount(tx, userId, uuid);
 
-      const account = await tx.query.minecraftAccount.findFirst({
-        where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, userId))
-      });
+    await tx
+      .update(minecraftAccount)
+      .set({ primary: sql`${minecraftAccount.uuid} = ${uuid}` })
+      .where(eq(minecraftAccount.userId, userId));
 
-      if (!account) {
-        error(404, "Minecraft account not found or does not belong to the user");
-      }
+    return account;
+  });
 
-      await tx
-        .update(minecraftAccount)
-        .set({
-          // Set to TRUE if uuid matches, otherwise set to FALSE
-          primary: sql`${minecraftAccount.uuid} = ${uuid}`
-        })
-        .where(eq(minecraftAccount.userId, userId));
-
-      return account;
-    });
-
-    await auth.api.updateUser({
-      headers: request.headers,
-      body: {
-        name: account.username
-      }
-    });
-
-    minecraftAccounts().refresh();
-
-    return {
-      success: true,
-      message: "Minecraft account set as primary successfully"
-    };
-  } catch (err) {
-    if (isHttpError(err)) throw err;
-    console.error("Error setting Minecraft account as primary:", err);
-    error(500, "Internal server error while setting Minecraft account as primary");
-  }
+  await auth.api.updateUser({ headers: request.headers, body: { name: username } });
 });
+
+async function lockOwnAccount(tx: Tx, userId: string, uuid: string) {
+  await lockUsers(tx, [userId]);
+
+  const account = await tx.query.minecraftAccount.findFirst({
+    where: and(eq(minecraftAccount.uuid, uuid), eq(minecraftAccount.userId, userId))
+  });
+  if (!account) error(404, "This Minecraft account is no longer linked to you. Reload the page.");
+  return account;
+}
+
+// The previous owner lost their primary account to a transfer: their newest remaining account takes its place.
+async function promoteNewestAccount(tx: Tx, userId: string) {
+  const next = await tx.query.minecraftAccount.findFirst({
+    where: eq(minecraftAccount.userId, userId),
+    orderBy: (mc, { desc }) => [desc(mc.createdAt)]
+  });
+  if (!next) return;
+
+  await tx.update(minecraftAccount).set({ primary: true }).where(eq(minecraftAccount.id, next.id));
+  await tx.update(user).set({ name: next.username }).where(eq(user.id, userId));
+}

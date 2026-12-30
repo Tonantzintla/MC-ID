@@ -6,23 +6,32 @@ export const load = (async ({ request }) => {
     headers: request.headers
   });
 
-  const discord = accounts?.find((account) => account.providerId === "discord");
+  const discord = accounts.find((account) => account.providerId === "discord");
 
   if (!discord) {
     return { discordAccount: undefined };
   }
 
-  const discordInfo = await auth.api.accountInfo({
-    query: { accountId: discord.id },
-    headers: request.headers
-  });
+  // Discord may reject the stored token or be down. The page must still offer to unlink.
+  const info = await auth.api
+    .accountInfo({
+      query: { accountId: discord.id },
+      headers: request.headers
+    })
+    .catch((err) => {
+      console.error("Error loading the Discord profile:", err);
+      return null;
+    });
+  const profile = info?.data as { avatar?: string; banner?: string; username?: string } | undefined;
 
   return {
     discordAccount: {
-      ...discordInfo,
-      accountId: discordInfo.account.id,
-      discordId: discordInfo.account.accountId,
-      data: discordInfo.data as { avatar?: string; banner?: string; username?: string }
+      discordId: discord.accountId,
+      name: info?.user.name,
+      image: info?.user.image,
+      username: profile?.username,
+      avatar: profile?.avatar,
+      banner: profile?.banner
     }
   };
 }) satisfies PageServerLoad;

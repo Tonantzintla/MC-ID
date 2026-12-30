@@ -5,7 +5,7 @@
 
 [MC-ID](https://mc-id.com) is a Minecraft authentication and identification service that allows users to securely log in to third-party websites and applications using their Minecraft account.
 
-It provides a simple and secure way to authorize, identify, and/or verify users via Minecraft, without using sensitive tokens unlike Microsoft OAuth2; which grants access to the user's Minecraft account and therefore easily used for malicious purposes.
+Apps never receive a Microsoft or Minecraft access token. Players prove that they own their Minecraft account by joining a server and entering a one-time code.
 
 See how it compares to Mc-Auth.com, Microsoft login and other services on [mc-id.com/compare](https://mc-id.com/compare).
 
@@ -17,7 +17,7 @@ See how it compares to Mc-Auth.com, Microsoft login and other services on [mc-id
 
 ## Contributing
 
-Check the CONTRIBUTING.md files for the respective repositories for information on how to contribute to this project.
+See [plugin/CONTRIBUTING.md](plugin/CONTRIBUTING.md) for the plugin and [docs/README.md](docs/README.md) for the docs.
 
 ## Credits
 

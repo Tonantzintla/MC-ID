@@ -1,11 +1,5 @@
-import { building, dev } from "$app/env";
-import {
-  ADDRESS_HEADER,
-  BETTER_AUTH_SECRET,
-  BETTER_AUTH_URL,
-  DISCORD_CLIENT_ID,
-  DISCORD_CLIENT_SECRET
-} from "$app/env/private";
+import { dev } from "$app/env";
+import { ADDRESS_HEADER, BETTER_AUTH_SECRET, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET } from "$app/env/private";
 import { PUBLIC_BASE_URL } from "$app/env/public";
 import { getRequestEvent } from "$app/server";
 import { apiKey } from "@better-auth/api-key";
@@ -13,44 +7,26 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { hash as argon2Hash, verify as argon2Verify } from "@node-rs/argon2";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import { openAPI } from "better-auth/plugins";
 import { admin } from "better-auth/plugins/admin";
 import { customSession } from "better-auth/plugins/custom-session";
 import { jwt } from "better-auth/plugins/jwt";
 import { sveltekitCookies } from "better-auth/svelte-kit";
-import { Scope } from "#lib/scopes";
-import { EmailService } from "#lib/server/email-service";
-import { getAdditionalUserInfo } from "#lib/server/getAdditionalUserInfo";
-import { hashOptions } from "#lib/server/hash-options";
-import { revokeTokensWithoutConsent, tokenRequestClientId } from "#lib/server/oauth-revoke";
-import { generateRandomSecret } from "#lib/server/secret-generator";
+import { eq } from "drizzle-orm";
+import { Scope, supportedClaims } from "#lib/scopes";
+import { getAdditionalUserInfo } from "#lib/server/additional-user-info";
+import { sendEmailChangeConfirmation, sendPasswordResetEmail, sendVerificationEmail } from "#lib/server/email-service";
+import { revokeTokensWithoutConsent, revokeUserTokens } from "#lib/server/oauth-revoke";
+import { tokenRequestClientId } from "#lib/server/token-client-id";
+import { apikey } from "#lib/shared/db/schema";
 import { db } from "./db";
 
-const BUILD_TIME_AUTH_SECRET = "build-time-placeholder-secret-for-sveltekit-build";
-const BUILD_TIME_BASE_URL = "http://localhost:3000";
-
-function getBetterAuthSecret() {
-  if (BETTER_AUTH_SECRET) return BETTER_AUTH_SECRET;
-  if (building) return BUILD_TIME_AUTH_SECRET;
-
-  throw new Error("BETTER_AUTH_SECRET is required at runtime.");
-}
-
-function getBaseURL() {
-  if (PUBLIC_BASE_URL) return PUBLIC_BASE_URL;
-  if (BETTER_AUTH_URL) return BETTER_AUTH_URL;
-  if (building) return BUILD_TIME_BASE_URL;
-
-  throw new Error("PUBLIC_BASE_URL or BETTER_AUTH_URL is required at runtime.");
-}
-
-const baseURL = getBaseURL();
 const options = {
   appName: "MC-ID",
-  baseURL,
-  secret: getBetterAuthSecret(),
+  baseURL: PUBLIC_BASE_URL,
+  secret: BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",
     transaction: true
@@ -63,10 +39,27 @@ const options = {
   },
   user: {
     changeEmail: {
-      enabled: true
+      enabled: true,
+      sendChangeEmailConfirmation: ({ user, newEmail, url }) => sendEmailChangeConfirmation(user.email, newEmail, url)
     },
     deleteUser: {
       enabled: true
+    }
+  },
+  databaseHooks: {
+    user: {
+      update: {
+        // A ban ends the sessions, but offline_access tokens outlive those.
+        after: async (user) => {
+          if (user.banned) await revokeUserTokens(user.id);
+        }
+      },
+      delete: {
+        // apikey.referenceId has no foreign key, so nothing else removes these.
+        after: async (user) => {
+          await db.delete(apikey).where(eq(apikey.referenceId, user.id));
+        }
+      }
     }
   },
   session: {
@@ -74,71 +67,52 @@ const options = {
       enabled: true,
       maxAge: 5 * 60, // Cache duration in seconds
       strategy: "jwe"
-    },
-    storeSessionInDatabase: true
+    }
   },
   emailAndPassword: {
     enabled: true,
+    revokeSessionsOnPasswordReset: true,
     password: {
-      verify(data) {
-        return argon2Verify(data.hash, data.password, hashOptions);
-      },
-      hash(data) {
-        return argon2Hash(data, hashOptions);
-      }
+      verify: ({ hash, password }) => argon2Verify(hash, password),
+      hash: (password) => argon2Hash(password)
     },
-    sendResetPassword: async ({ user, url }) => {
-      if (dev) return; // Skip sending emails in development
-      const result = await EmailService.sendPasswordResetEmail(user.email, url, baseURL);
-
-      if (!result.success) {
-        console.error("Failed to send reset password email:", result.error);
-      }
-    }
+    sendResetPassword: ({ user, url }) => sendPasswordResetEmail(user.email, url)
   },
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
-      if (dev) return; // Skip sending emails in development
-      const result = await EmailService.sendVerificationEmail(user.email, url, baseURL);
-
-      if (!result.success) {
-        console.error("Failed to send verification email:", result.error);
-      }
-    }
+    sendVerificationEmail: ({ user, url }) => sendVerificationEmail(user.email, url)
   },
   socialProviders: {
     discord: {
       clientId: DISCORD_CLIENT_ID as string,
-      clientSecret: DISCORD_CLIENT_SECRET as string,
+      clientSecret: DISCORD_CLIENT_SECRET,
       scope: ["identify"],
       disableSignUp: true,
       disableDefaultScope: true,
-      disableImplicitSignUp: true,
-      enabled: true,
       prompt: "consent"
     }
   },
   disabledPaths: ["/token"],
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/oauth2/token") return;
-      // A token issued while the user deauthorized the app must not survive (see revokeTokensWithoutConsent).
-      const clientId = tokenRequestClientId(ctx.body, ctx.headers);
-      if (clientId) await revokeTokensWithoutConsent(clientId);
+      if (ctx.path === "/oauth2/token") {
+        // A token issued while the user deauthorized the app must not survive (see revokeTokensWithoutConsent).
+        const clientId = tokenRequestClientId(ctx.body, ctx.headers);
+        if (clientId) await revokeTokensWithoutConsent(clientId);
+      }
+      // Any logged-in user can read this endpoint, and developers are promised that their contacts stay private.
+      if (ctx.path === "/oauth2/public-client" && !isAPIError(ctx.context.returned)) {
+        return ctx.json({ ...(ctx.context.returned as Record<string, unknown>), contacts: undefined });
+      }
     })
   },
   plugins: [
-    passkey({
-      rpID: new URL(baseURL).hostname,
-      rpName: "MC-ID",
-      origin: baseURL
-    }),
+    passkey(),
     jwt({
       disableSettingJwtHeader: true,
       jwt: {
-        issuer: baseURL // Sets OAuth issuer to https://mc-id.com instead of /api/auth
+        issuer: PUBLIC_BASE_URL // Sets OAuth issuer to https://mc-id.com instead of /api/auth
       }
     }),
     openAPI({
@@ -154,7 +128,7 @@ const options = {
       grantTypes: ["authorization_code", "refresh_token"],
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
-      // Lets web clients use http loopback redirects in local development (replaces the old pnpm patch).
+      // Lets web clients use http loopback redirects in local development.
       allowInsecureRedirectUri: (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
       clientPrivileges: async ({ action, user }) => {
         if (!user || action === "configure-client-credentials-scopes") return false;
@@ -165,20 +139,18 @@ const options = {
         });
         return account?.emailVerified === true;
       },
-      generateClientSecret() {
-        return generateRandomSecret();
-      },
-
       scopes: Object.values(Scope),
-      clientRegistrationDefaultScopes: [Scope.OPENID, Scope.PROFILE],
       advertisedMetadata: {
-        scopes_supported: Object.values(Scope),
-        claims_supported: ["sub", "name", "email", "email_verified", "accounts", "connections"],
+        claims_supported: supportedClaims,
         // The dashboard registers public PKCE clients, but "none" is only derived when DCR is open.
         token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post", "private_key_jwt"]
       },
-      customUserInfoClaims: async ({ user, scopes: requestedScopes }) => {
-        return await getAdditionalUserInfo(user, requestedScopes as Scope[]);
+      customUserInfoClaims: ({ user, scopes }) => getAdditionalUserInfo(user, scopes),
+      // A refresh in flight during a ban can still store one token. The next refresh with it stops here.
+      customTokenResponseFields: ({ user }) => {
+        if (user?.banned)
+          throw new APIError("BAD_REQUEST", { error: "invalid_grant", error_description: "user is banned" });
+        return {};
       }
     }),
     apiKey(),
@@ -188,25 +160,28 @@ const options = {
     ipAddress: {
       ipAddressHeaders: [(ADDRESS_HEADER || "x-forwarded-for").toLowerCase()]
     },
-    useSecureCookies: !dev
+    useSecureCookies: !dev,
+    // Mails and logout notices finish after the response.
+    // shortcut: one that still runs when the server stops is lost, await them in the shutdown handler if that matters.
+    backgroundTasks: { handler: () => {} }
   }
 } satisfies BetterAuthOptions;
 
 export const auth = betterAuth({
   ...options,
   plugins: [
-    ...(options.plugins ?? []),
+    ...options.plugins,
     customSession(async ({ user, session }) => {
       const primaryMcAccount = await db.query.minecraftAccount.findFirst({
         where: (mc, { eq, and }) => and(eq(mc.userId, user.id), eq(mc.primary, true)),
-        orderBy: (mc, { desc }) => [desc(mc.primary), desc(mc.createdAt)],
+        orderBy: (mc, { desc }) => desc(mc.createdAt),
         columns: {
           uuid: true,
           username: true
         }
       });
 
-      return { primaryMcAccount, user: { ...user }, session };
+      return { primaryMcAccount, user, session };
     }, options),
     sveltekitCookies(getRequestEvent)
   ]
@@ -214,4 +189,5 @@ export const auth = betterAuth({
 
 export type Session = typeof auth.$Infer.Session.session;
 export type User = typeof auth.$Infer.Session.user;
+export type PrimaryMcAccount = NonNullable<typeof auth.$Infer.Session.primaryMcAccount>;
 export type Auth = typeof auth;

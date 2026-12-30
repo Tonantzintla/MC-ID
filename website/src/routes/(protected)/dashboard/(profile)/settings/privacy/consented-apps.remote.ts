@@ -1,81 +1,46 @@
 import { command, getRequestEvent, query } from "$app/server";
 import { error } from "@sveltejs/kit";
-import { z } from "zod/v4-mini";
+import { z } from "zod";
 import { db } from "#db";
 import { auth } from "#lib/server/auth";
 import { revokeTokensWithoutConsent } from "#lib/server/oauth-revoke";
 import type { MCIDOAuthClient } from "#lib/types/oauth";
 
 export const getConsentedApps = query(async () => {
-  const { request } = getRequestEvent();
+  const { user } = getRequestEvent().locals;
+  if (!user) error(401, "Unauthorized");
 
-  try {
-    const consents = await auth.api.getOAuthConsents({
-      // This endpoint requires session cookies.
-      headers: request.headers
-    });
-
-    // We need to fetch app details for each consented app
-    const apps = await Promise.all(
-      consents.map(async (consent) => {
-        const appDetails = await auth.api.getOAuthClientPublic({
-          query: {
-            client_id: consent.clientId // required
-          },
-          // This endpoint requires session cookies.
-          headers: request.headers
-        });
-        const storedClient = await db.query.oauthClient.findFirst({
-          where: (client, { eq }) => eq(client.clientId, consent.clientId),
-          columns: { metadata: true }
-        });
-        return {
-          consent,
-          publicApp: {
-            ...appDetails,
-            ...((storedClient?.metadata ?? {}) as Partial<MCIDOAuthClient>)
-          }
-        };
-      })
-    );
-
-    if (!apps || !Array.isArray(apps)) {
-      error(404, "No consented apps found");
+  const consents = await db.query.oauthConsent.findMany({
+    where: (consent, { eq }) => eq(consent.userId, user.id),
+    columns: { id: true, scopes: true, createdAt: true },
+    with: {
+      oauthClient: {
+        columns: { clientId: true, name: true, uri: true, icon: true, tos: true, policy: true, metadata: true }
+      }
     }
+  });
 
-    return apps;
-  } catch (err) {
-    console.error("Error retrieving consented apps", err);
-    error(500, "Failed to retrieve consented apps");
-  }
+  return consents.map(({ oauthClient: { metadata, ...client }, ...consent }) => ({
+    ...consent,
+    app: { ...client, description: (metadata as Pick<MCIDOAuthClient, "description"> | null)?.description }
+  }));
 });
 
 export const deleteConsent = command(z.string(), async (consentId) => {
   const { request, locals } = getRequestEvent();
-  if (!locals.user) error(401, "Unauthorized");
-  const userId = locals.user.id;
-  try {
-    const consent = await db.query.oauthConsent.findFirst({
-      where: (c, { and, eq }) => and(eq(c.id, consentId), eq(c.userId, userId)),
-      columns: { clientId: true }
-    });
+  const { user } = locals;
+  if (!user) error(401, "Unauthorized");
 
-    await auth.api.deleteOAuthConsent({
-      body: {
-        id: consentId // required
-      },
-      // This endpoint requires session cookies.
-      headers: request.headers
-    });
+  const consent = await db.query.oauthConsent.findFirst({
+    where: (c, { and, eq }) => and(eq(c.id, consentId), eq(c.userId, user.id)),
+    columns: { clientId: true }
+  });
+  if (!consent) error(404, "This app no longer has access to your account.");
 
-    // Deleting the consent alone leaves the app's refresh tokens working.
-    if (consent?.clientId) await revokeTokensWithoutConsent(consent.clientId);
+  await auth.api.deleteOAuthConsent({ body: { id: consentId }, headers: request.headers });
 
-    await getConsentedApps().refresh();
+  // Deleting the consent alone leaves the app's refresh tokens working.
+  await revokeTokensWithoutConsent(consent.clientId);
 
-    return { success: true, message: "Consent deleted successfully" };
-  } catch (err) {
-    console.error("Error deleting consent", err);
-    error(500, "Failed to delete consent");
-  }
+  await getConsentedApps().refresh();
 });

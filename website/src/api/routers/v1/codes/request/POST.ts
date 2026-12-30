@@ -1,11 +1,10 @@
 import { base } from "$api/base";
 import { authMiddleware } from "$api/middlewares/auth";
 import { MinecraftUUIDSchema } from "$api/schemas";
-import { defaultPermissions, getUsernameFromMcid, logger } from "$api/utils";
-import { resolve } from "$app/paths";
-import { ORPCError } from "@orpc/server";
+import { defaultPermissions, getUsernameFromUuid } from "$api/utils";
 import { z } from "zod";
-import { mcuser, verificationCodes } from "#lib/shared/db/schema";
+import { db } from "#db";
+import { verificationCodes } from "#lib/shared/db/schema";
 
 const RequestCodeInput = z
   .object({
@@ -14,7 +13,7 @@ const RequestCodeInput = z
   .meta({
     title: "Request Code Input",
     description: "Request body for generating a new verification code",
-    example: [
+    examples: [
       {
         uuid: "069a79f444e94726a5befca90e38aaf5"
       }
@@ -51,9 +50,8 @@ Generate a new 6-digit verification code for a Minecraft player to authenticate 
 export const requestCode = base
   .use(authMiddleware(defaultPermissions))
   .errors({
-    MINECRAFT_USER_NOT_FOUND: { status: 404, error: "Minecraft User Not Found" },
-    MOJANG_API_ERROR: { status: 502, error: "Mojang API Error" },
-    INTERNAL_ERROR: { status: 500, error: "Internal Server Error" }
+    MINECRAFT_USER_NOT_FOUND: { status: 404, message: "Minecraft User Not Found" },
+    MOJANG_API_ERROR: { status: 502, message: "Mojang API Error" }
   })
   .route({
     description,
@@ -67,78 +65,27 @@ export const requestCode = base
   .input(RequestCodeInput)
   .output(RequestCodeOutput)
   .handler(async ({ input, errors, context }) => {
-    const startTime = Date.now();
-    const { db } = context;
-    const resolved = resolve("/api/[...rest]", { rest: "v1/codes/request" });
-    try {
-      logger.apiRequest(resolved, "POST", { uuid: input.uuid });
+    const username = await getUsernameFromUuid(input.uuid);
+    if (!username) throw errors.MINECRAFT_USER_NOT_FOUND();
 
-      const apiKey = context.apiKeyData;
+    const expiration = new Date(Date.now() + 1000 * 60 * 5); // 5 minutes
 
-      // Check if the Minecraft user exists
-      const username = await getUsernameFromMcid(input.uuid);
-      if (!username) {
-        logger.error("User UUID no longer valid in Mojang API", null, { uuid: input.uuid });
-        throw errors.MINECRAFT_USER_NOT_FOUND();
-      }
-
-      // Find or create MC user
-      const [user] = await db
-        .insert(mcuser)
-        .values({ id: input.uuid })
-        .onConflictDoUpdate({
-          target: mcuser.id,
-          set: { id: input.uuid }
-        })
-        .returning();
-
-      if (!user) {
-        throw errors.INTERNAL_ERROR({
-          message: `Failed to find or create user with ID: ${input.uuid}`
-        });
-      }
-
-      // Generate verification code
-      const expiration = new Date(Date.now() + 1000 * 60 * 5); // 5 minutes
-
-      // Store the code (upsert)
-      await db
-        .insert(verificationCodes)
-        .values({
-          appApiKeyId: apiKey.id,
-          mcuserId: user.id,
-          expiration
-        })
-        .onConflictDoUpdate({
-          target: [verificationCodes.appApiKeyId, verificationCodes.mcuserId],
-          set: {
-            code: null,
-            expiration
-          }
-        });
-
-      const duration = Date.now() - startTime;
-      logger.apiResponse(resolved, "POST", 200, duration, {
-        uuid: input.uuid,
-        username
+    // Clear any old code; the plugin endpoint generates a new one when the player joins.
+    await db
+      .insert(verificationCodes)
+      .values({
+        appApiKeyId: context.apiKeyData.id,
+        mcuserId: input.uuid,
+        expiration
+      })
+      .onConflictDoUpdate({
+        target: [verificationCodes.appApiKeyId, verificationCodes.mcuserId],
+        set: { code: null, attempts: 0, expiration }
       });
 
-      return {
-        message: "Successfully generated the code.",
-        userId: user.id,
-        expiresAt: expiration.toISOString()
-      };
-    } catch (err) {
-      const duration = Date.now() - startTime;
-      logger.apiError(resolved, "POST", err, { uuid: input.uuid, duration });
-
-      if (err instanceof ORPCError) {
-        throw err;
-      }
-
-      throw errors.INTERNAL_ERROR({
-        message: "Code request failed",
-        cause: err
-      });
-    }
+    return {
+      message: "Successfully generated the code.",
+      userId: input.uuid,
+      expiresAt: expiration.toISOString()
+    };
   });

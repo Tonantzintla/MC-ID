@@ -27,7 +27,7 @@ The authorization endpoint shows an `invalid redirect uri` error instead of redi
 
 At the token endpoint, a `redirect_uri` that differs from the one in the authorization request fails with `invalid_grant` and `redirect_uri mismatch`.
 
-### "You must verify your email address"
+### "Verify your email address"
 
 Creating an app or an API key requires a verified MC-ID email address. Open the verification email from MC-ID, or request a new one from your account settings, then try again.
 
@@ -54,7 +54,7 @@ MC-ID signs ID tokens only with `EdDSA` (Ed25519). Errors like `unsupported algo
 
 ### `invalid_grant` when refreshing
 
-Each refresh returns a new refresh token and revokes the old one. Store the new token from every refresh response. Also check that the app has the refresh token grant enabled and the original authorization request included `offline_access`.
+Each refresh returns a new refresh token and revokes the old one. Store the new token from every refresh response. A refresh also fails with `invalid_grant` when the user is banned from MC-ID.
 
 ## Headless flow
 
@@ -62,7 +62,8 @@ Each refresh returns a new refresh token and revokes the old one. Store the new 
 
 `codes/verify` found no matching code for this UUID and API key. Causes:
 
-- The player typed the wrong code. The real code stays valid, so let them retry, up to your attempt limit.
+- The player typed the wrong code. The real code stays valid, so let them retry.
+- There were 5 wrong codes. MC-ID now refuses the real code too.
 - The UUID differs from the one used in `codes/request`. Use the UUID stored in the player's session.
 - The player has not joined `auth.mc-id.com` yet, so no code exists.
 - More than 5 minutes passed since `codes/request`.
@@ -70,20 +71,20 @@ Each refresh returns a new refresh token and revokes the old one. Store the new 
 - The player entered a code listed for a different app. Each app has its own code; tell players to use the line with your app's name.
 - The code was already used.
 
-For the last three, call `codes/request` again and have the player rejoin `auth.mc-id.com`.
+If the code expired, was already used or had 5 wrong attempts, call `codes/request` again and have the player rejoin `auth.mc-id.com`. If it was replaced, the player only has to rejoin.
 
 ### `400 BAD_REQUEST`
 
-The request body failed validation. The code must be exactly 6 digits, so remove the space the server shows (`123 456` becomes `123456`). The UUID must be 32 lowercase hex digits; dashes are removed for you, uppercase letters are rejected.
+The request body failed validation. The code must be exactly 6 digits, so remove the space the server shows (`123 456` becomes `123456`). The UUID must be 32 hex digits, with or without dashes.
 
 ### `403 FORBIDDEN`
 
-The API key is invalid, revoked or missing the `codes` permissions. Check that the full key is in the `X-API-Key` header, or create a new key under [API keys](/getting-started/register-an-app/#api-keys). A missing header returns `401 UNAUTHORIZED` instead.
+The API key is invalid, revoked or missing the `codes` permissions, or the account that created it is banned or deleted (`data.reason` is then `API key owner banned or deleted`). Check that the full key is in the `X-API-Key` header, or create a new key under [API keys](/getting-started/register-an-app/#api-keys). A missing header returns `401 UNAUTHORIZED` instead.
 
 ### `429 TOO_MANY_REQUESTS`
 
-The API key used its 300 requests for the current 5-minute window, counted across both endpoints. Wait the number of milliseconds in `data.tryAgainIn` before retrying. If you hit this under normal use, check for retry loops, and keep each key to a single app.
+The API key used its 300 requests for the current 5-minute window, counted across both endpoints. If the response has `data.tryAgainIn`, wait that many milliseconds. Otherwise wait until the 5 minutes have passed. If you hit this under normal use, check for retry loops, and keep each key to a single app.
 
-### "No pending verification code was found"
+### "No code is waiting for this account"
 
-The player joined `auth.mc-id.com` before your backend called `codes/request`, or after the code expired. Call `codes/request` first, then tell the player to join.
+The player joined `auth.mc-id.com` before your backend called `codes/request`, after the code expired, or after 5 wrong codes. Call `codes/request` first, then tell the player to join.

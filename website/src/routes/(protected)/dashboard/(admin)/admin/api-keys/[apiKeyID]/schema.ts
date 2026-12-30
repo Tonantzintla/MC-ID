@@ -1,17 +1,17 @@
 import { z } from "zod";
 
-const apiKeyIDSchema = z.string().min(1, "API Key ID is required");
+// Both columns are 32-bit integers in Postgres.
+const MAX_INT = 2_147_483_647;
+
 export const updateKeySchema = z.object({
-  apiKeyID: apiKeyIDSchema,
-  enabled: z.boolean().optional().nullable(),
-  rateLimitEnabled: z.boolean().optional().nullable(),
-  rateLimitTimeWindow: z.number().min(1, "Time window must be at least 1 ms").optional().nullable(),
-  rateLimitMax: z.number().min(1, "Max requests must be at least 1").optional().nullable()
+  enabled: z.boolean(),
+  limited: z.boolean(),
+  refillInterval: z
+    .int("Enter a whole number")
+    .min(1, "Time window must be at least 1 ms")
+    .max(MAX_INT, `Time window must be at most ${MAX_INT} ms (about 24 days)`),
+  refillAmount: z
+    .int("Enter a whole number")
+    .min(1, "Requests must be at least 1")
+    .max(MAX_INT, `Requests must be at most ${MAX_INT}`)
 });
-
-export const deleteKeySchema = z.object({
-  apiKeyID: apiKeyIDSchema
-});
-
-export type UpdateKeySchema = typeof updateKeySchema;
-export type DeleteKeySchema = typeof deleteKeySchema;

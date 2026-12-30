@@ -19,10 +19,8 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      packages: write
-      id-token: write
-      pull-requests: write
+      # Pushes, pull requests and releases use PAT_TOKEN.
+      contents: read
 
     steps:
       - name: Checkout repo
@@ -41,25 +39,15 @@ jobs:
         with:
           java-version: 25
           distribution: "temurin"
-          cache: "gradle"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Configure Git
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Create Release PR or Publish
         uses: changesets/action@v2
         with:
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
-          version-script: pnpm changeset version
           publish-script: pnpm run changeset:publish
           github-token: ${{ secrets.PAT_TOKEN }}
           create-github-releases: false

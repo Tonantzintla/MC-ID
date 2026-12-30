@@ -3,7 +3,7 @@ title: Vanilla JS
 description: Implementing MC-ID authentication using vanilla JavaScript.
 ---
 
-import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import { Aside, Steps } from "@astrojs/starlight/components";
 
 This guide implements Sign in with MC-ID with plain JavaScript and HTTP requests. The browser starts the flow and receives the callback; your own backend exchanges the code, so the client secret never reaches the browser.
 
@@ -15,179 +15,12 @@ This guide implements Sign in with MC-ID with plain JavaScript and HTTP requests
 
 - **A registered app.** Follow [Register an App](/getting-started/register-an-app/) to get a client ID and client secret. The secret is shown once; reset it from the app's edit page if you lose it.
 - **Redirect URI.** Register the exact URL of your callback page, for example `http://localhost:3000/callback`.
-- **Scopes.** New apps only have `openid` and `profile`. Enable `email`, `connections`, or `offline_access` on the app before you request them, or the request fails with `invalid_scope`.
+- **[Scopes](/reference/scopes-and-claims/#scopes).** New apps only have `openid` and `profile`. Enable `email`, `connections`, or `offline_access` on the app before you request them, or the request fails with `invalid_scope`.
 - **Token endpoint authentication.** This guide uses `client_secret_basic`, the dashboard default. The server rejects a method other than the one you registered.
 
 ## Helper Functions
 
 These functions generate the PKCE code verifier and challenge, plus random `state` and `nonce` values:
-
-export const pkceHelpers = `// Base64url encode (RFC 4648)
-function base64UrlEncode(bytes) {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\\+/g, "-")
-    .replace(/\\//g, "_")
-    .replace(/=+$/, "");
-}
-
-// Random URL-safe string, used for the code verifier, state, and nonce
-function randomString(byteLength = 32) {
-const bytes = new Uint8Array(byteLength);
-crypto.getRandomValues(bytes);
-return base64UrlEncode(bytes);
-}
-
-// S256 code challenge from the verifier
-async function generateCodeChallenge(verifier) {
-const data = new TextEncoder().encode(verifier);
-const digest = await crypto.subtle.digest("SHA-256", data);
-return base64UrlEncode(new Uint8Array(digest));
-}`;
-
-export const authCode = `const clientId = "YOUR_CLIENT_ID";
-const redirectUri = "http://localhost:3000/callback";
-const scope = "openid profile email";
-
-async function startAuth() {
-const codeVerifier = randomString(32);
-const codeChallenge = await generateCodeChallenge(codeVerifier);
-const state = randomString(16);
-const nonce = randomString(16);
-
-// Keep these for the callback page
-sessionStorage.setItem("code_verifier", codeVerifier);
-sessionStorage.setItem("oauth_state", state);
-sessionStorage.setItem("oauth_nonce", nonce);
-
-const authUrl = new URL("https://mc-id.com/api/auth/oauth2/authorize");
-authUrl.searchParams.set("client_id", clientId);
-authUrl.searchParams.set("redirect_uri", redirectUri);
-authUrl.searchParams.set("response_type", "code");
-authUrl.searchParams.set("scope", scope);
-authUrl.searchParams.set("state", state);
-authUrl.searchParams.set("nonce", nonce);
-authUrl.searchParams.set("code_challenge", codeChallenge);
-authUrl.searchParams.set("code_challenge_method", "S256");
-
-window.location.href = authUrl.toString();
-}`;
-
-export const callbackCode = `// On your callback page
-async function handleCallback() {
-  const params = new URLSearchParams(window.location.search);
-
-const savedState = sessionStorage.getItem("oauth_state");
-const codeVerifier = sessionStorage.getItem("code_verifier");
-const nonce = sessionStorage.getItem("oauth_nonce");
-sessionStorage.removeItem("oauth_state");
-sessionStorage.removeItem("code_verifier");
-sessionStorage.removeItem("oauth_nonce");
-
-// The user denied access or the request was invalid
-const error = params.get("error");
-if (error) {
-throw new Error(\`Authorization failed: \${error} \${params.get("error_description") ?? ""}\`);
-}
-
-// Reject the callback if this browser did not start the flow
-const returnedState = params.get("state");
-if (!savedState || returnedState !== savedState) {
-throw new Error("State mismatch: possible CSRF attack");
-}
-
-const code = params.get("code");
-if (!code || !codeVerifier) {
-throw new Error("Missing authorization code or code verifier");
-}
-
-// Send the code to your own backend, which holds the client secret
-const response = await fetch("/api/mc-id/callback", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-credentials: "include",
-body: JSON.stringify({ code, codeVerifier, nonce })
-});
-if (!response.ok) {
-throw new Error(\`Sign-in failed: \${response.status}\`);
-}
-return response.json();
-}`;
-
-export const serverCode = `// Node 18+ backend. npm install jose
-import { createRemoteJWKSet, jwtVerify } from "jose";
-
-const ISSUER = "https://mc-id.com";
-const CLIENT_ID = process.env.MCID_CLIENT_ID;
-const CLIENT_SECRET = process.env.MCID_CLIENT_SECRET;
-const REDIRECT_URI = "http://localhost:3000/callback"; // Same value as in the authorize request
-
-const JWKS = createRemoteJWKSet(new URL("https://mc-id.com/api/auth/jwks"));
-
-export async function exchangeCode({ code, codeVerifier, nonce }) {
-  const basic = Buffer.from(
-    \`\${encodeURIComponent(CLIENT_ID)}:\${encodeURIComponent(CLIENT_SECRET)}\`
-  ).toString("base64");
-
-const tokenResponse = await fetch("https://mc-id.com/api/auth/oauth2/token", {
-method: "POST",
-headers: {
-"Content-Type": "application/x-www-form-urlencoded",
-Authorization: \`Basic \${basic}\`
-},
-body: new URLSearchParams({
-grant_type: "authorization_code",
-code,
-redirect_uri: REDIRECT_URI,
-code_verifier: codeVerifier
-})
-});
-const tokens = await tokenResponse.json();
-if (!tokenResponse.ok) {
-throw new Error(\`Token exchange failed: \${tokens.error} \${tokens.error_description ?? ""}\`);
-}
-// tokens.access_token: send to the UserInfo endpoint
-// tokens.id_token: signed JWT, verified below
-// tokens.refresh_token: only present if the app has the refresh-token grant
-// and offline_access enabled, and you requested the offline_access scope
-
-const { payload } = await jwtVerify(tokens.id_token, JWKS, {
-issuer: ISSUER,
-audience: CLIENT_ID,
-algorithms: ["EdDSA"]
-});
-if (payload.nonce !== nonce) {
-throw new Error("ID token nonce mismatch");
-}
-
-const userInfoResponse = await fetch("https://mc-id.com/api/auth/oauth2/userinfo", {
-headers: { Authorization: \`Bearer \${tokens.access_token}\` }
-});
-if (!userInfoResponse.ok) {
-throw new Error(\`UserInfo request failed: \${userInfoResponse.status}\`);
-}
-const user = await userInfoResponse.json();
-if (user.sub !== payload.sub) {
-throw new Error("UserInfo subject does not match the ID token");
-}
-
-// Create your own session for user.sub here
-return user;
-}`;
-
-export const userInfoResponse = `{
-  "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
-  "name": "Notch",
-  "picture": "https://example.com/avatar.png",
-  "email": "user@example.com",
-  "email_verified": true,
-  "accounts": [
-    {
-      "uuid": "069a79f444e94726a5befca90e38aaf5",
-      "primary": true,
-      "username": "Notch"
-    }
-  ]
-}`;
 
 <Steps>
 
@@ -195,13 +28,63 @@ export const userInfoResponse = `{
 
     Add these to the page that starts sign-in and to your callback page.
 
-    <Code code={pkceHelpers} lang="javascript" />
+    ```javascript
+    // Base64url encode (RFC 4648)
+    function base64UrlEncode(bytes) {
+      return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    }
+
+    // Random URL-safe string, used for the code verifier, state, and nonce
+    function randomString(byteLength = 32) {
+      const bytes = new Uint8Array(byteLength);
+      crypto.getRandomValues(bytes);
+      return base64UrlEncode(bytes);
+    }
+
+    // S256 code challenge from the verifier
+    async function generateCodeChallenge(verifier) {
+      const data = new TextEncoder().encode(verifier);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return base64UrlEncode(new Uint8Array(digest));
+    }
+    ```
 
 2.  **Start the authorization flow**
 
     Generate the PKCE values, `state`, and `nonce`, store them in `sessionStorage`, and redirect the user to MC-ID.
 
-    <Code code={authCode} lang="javascript" mark={["code_challenge", "code_challenge_method", "S256"]} />
+    ```javascript "code_challenge" "code_challenge_method" "S256"
+    const clientId = "YOUR_CLIENT_ID";
+    const redirectUri = "http://localhost:3000/callback";
+    const scope = "openid profile email";
+
+    async function startAuth() {
+      const codeVerifier = randomString(32);
+      const codeChallenge = await generateCodeChallenge(codeVerifier);
+      const state = randomString(16);
+      const nonce = randomString(16);
+
+      // Keep these for the callback page
+      sessionStorage.setItem("code_verifier", codeVerifier);
+      sessionStorage.setItem("oauth_state", state);
+      sessionStorage.setItem("oauth_nonce", nonce);
+
+      const authUrl = new URL("https://mc-id.com/api/auth/oauth2/authorize");
+      authUrl.searchParams.set("client_id", clientId);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", scope);
+      authUrl.searchParams.set("state", state);
+      authUrl.searchParams.set("nonce", nonce);
+      authUrl.searchParams.set("code_challenge", codeChallenge);
+      authUrl.searchParams.set("code_challenge_method", "S256");
+
+      window.location.href = authUrl.toString();
+    }
+    ```
 
     <Aside type="note">
       The `openid` scope is required to receive an ID token. Add `email`, `connections`, or `offline_access` to `scope`
@@ -212,13 +95,114 @@ export const userInfoResponse = `{
 
     Check for an `error` parameter, compare `state` with the stored value, and send the code, code verifier, and nonce to your backend.
 
-    <Code code={callbackCode} lang="javascript" />
+    ```javascript
+    // On your callback page
+    async function handleCallback() {
+      const params = new URLSearchParams(window.location.search);
+
+      const savedState = sessionStorage.getItem("oauth_state");
+      const codeVerifier = sessionStorage.getItem("code_verifier");
+      const nonce = sessionStorage.getItem("oauth_nonce");
+      sessionStorage.removeItem("oauth_state");
+      sessionStorage.removeItem("code_verifier");
+      sessionStorage.removeItem("oauth_nonce");
+
+      // The user denied access or the request was invalid
+      const error = params.get("error");
+      if (error) {
+        throw new Error(`Authorization failed: ${error} ${params.get("error_description") ?? ""}`);
+      }
+
+      // Reject the callback if this browser did not start the flow
+      const returnedState = params.get("state");
+      if (!savedState || returnedState !== savedState) {
+        throw new Error("State mismatch: possible CSRF attack");
+      }
+
+      const code = params.get("code");
+      if (!code || !codeVerifier) {
+        throw new Error("Missing authorization code or code verifier");
+      }
+
+      // Send the code to your own backend, which holds the client secret
+      const response = await fetch("/api/mc-id/callback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ code, codeVerifier, nonce })
+      });
+      if (!response.ok) {
+        throw new Error(`Sign-in failed: ${response.status}`);
+      }
+      return response.json();
+    }
+    ```
 
 4.  **Exchange the code on your server**
 
     Your backend sends the code and code verifier to the token endpoint with the client secret, verifies the ID token against MC-ID's JWKS, and calls the UserInfo endpoint.
 
-    <Code code={serverCode} lang="javascript" mark={["code_verifier"]} />
+    ```javascript "code_verifier"
+    // Node 18+ backend. npm install jose
+    import { createRemoteJWKSet, jwtVerify } from "jose";
+
+    const ISSUER = "https://mc-id.com";
+    const CLIENT_ID = process.env.MCID_CLIENT_ID;
+    const CLIENT_SECRET = process.env.MCID_CLIENT_SECRET;
+    const REDIRECT_URI = "http://localhost:3000/callback"; // Same value as in the authorize request
+
+    const JWKS = createRemoteJWKSet(new URL("https://mc-id.com/api/auth/jwks"));
+
+    export async function exchangeCode({ code, codeVerifier, nonce }) {
+      const credentials = `${encodeURIComponent(CLIENT_ID)}:${encodeURIComponent(CLIENT_SECRET)}`;
+      const basic = Buffer.from(credentials).toString("base64");
+
+      const tokenResponse = await fetch("https://mc-id.com/api/auth/oauth2/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${basic}`
+        },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: REDIRECT_URI,
+          code_verifier: codeVerifier
+        })
+      });
+      const tokens = await tokenResponse.json();
+      if (!tokenResponse.ok) {
+        throw new Error(`Token exchange failed: ${tokens.error} ${tokens.error_description ?? ""}`);
+      }
+      // tokens.access_token: send to the UserInfo endpoint
+      // tokens.id_token: signed JWT, verified below
+      // tokens.refresh_token: only present if the app has the offline_access scope
+      // enabled and you requested it
+
+      const { payload } = await jwtVerify(tokens.id_token, JWKS, {
+        issuer: ISSUER,
+        audience: CLIENT_ID,
+        algorithms: ["EdDSA"]
+      });
+      if (payload.nonce !== nonce) {
+        throw new Error("ID token nonce mismatch");
+      }
+
+      const userInfoResponse = await fetch("https://mc-id.com/api/auth/oauth2/userinfo", {
+        headers: { Authorization: `Bearer ${tokens.access_token}` }
+      });
+      if (!userInfoResponse.ok) {
+        throw new Error(`UserInfo request failed: ${userInfoResponse.status}`);
+      }
+      const user = await userInfoResponse.json();
+      if (user.sub !== payload.sub) {
+        throw new Error("UserInfo subject does not match the ID token");
+      }
+
+      // Create your own session for user.sub here
+      return user;
+    }
+    ```
 
     If you registered `client_secret_post` instead, drop the `Authorization` header and add `client_id` and `client_secret` to the form body.
 
@@ -228,22 +212,25 @@ export const userInfoResponse = `{
 
     Example UserInfo response for `openid profile email`:
 
-    <Code lang="json" code={userInfoResponse} />
+    ```json
+    {
+      "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
+      "name": "Notch",
+      "email": "user@example.com",
+      "email_verified": true,
+      "accounts": [
+        {
+          "uuid": "069a79f444e94726a5befca90e38aaf5",
+          "primary": true,
+          "username": "Notch"
+        }
+      ]
+    }
+    ```
 
-    `name` is the MC-ID display name, not a Minecraft username. `accounts` lists the user's Minecraft accounts and can be empty; `accounts[].username` is the Minecraft username. The `connections` scope adds linked external accounts such as Discord.
+    `name` is normally the username of the primary Minecraft account, but users can change it through the API, so identify players by `accounts[].uuid`. `accounts` lists the user's Minecraft accounts and can be empty. The `connections` scope adds linked external accounts such as Discord.
 
 </Steps>
-
-## Scopes Reference
-
-<LinkButton
-  href="/reference/scopes-and-claims/#scopes"
-  variant="minimal"
-  size="sm"
-  icon="right-arrow"
-  class="underline">
-  See MC-ID scopes
-</LinkButton>
 
 ## Troubleshooting
 

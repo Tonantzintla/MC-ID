@@ -1,11 +1,11 @@
 import { base } from "$api/base";
 import { authMiddleware } from "$api/middlewares/auth";
 import { MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
-import { defaultPermissions, getUsernameFromMcid, logger } from "$api/utils";
-import { resolve } from "$app/paths";
-import { ORPCError } from "@orpc/server";
-import { and, eq, gte } from "drizzle-orm";
+import { defaultPermissions, getUsernameFromUuid, MAX_CODE_ATTEMPTS } from "$api/utils";
+import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { useLogger } from "evlog/sveltekit";
 import { z } from "zod";
+import { db } from "#db";
 import { verificationCodes } from "#lib/shared/db/schema";
 
 const VerifyCodeInput = z
@@ -46,16 +46,15 @@ Verify a 6-digit verification code to authenticate a Minecraft player with your 
 > [!note] Important Notes:  
 > - Codes are single-use and deleted after verification
 > - Codes expire after 5 minutes
+> - After ${MAX_CODE_ATTEMPTS} wrong attempts the code stops working and you have to request a new one
   `;
 
 export const verifyCode = base
   .use(authMiddleware(defaultPermissions))
   .errors({
-    CODE_EXPIRED: { status: 410, error: "Code Expired" },
-    MINECRAFT_USER_NOT_FOUND: { status: 404, error: "Minecraft User Not Found" },
-    MOJANG_API_ERROR: { status: 502, error: "Mojang API Error" },
-    FORBIDDEN: { status: 403, error: "Forbidden" },
-    INTERNAL_ERROR: { status: 500, error: "Internal Server Error" }
+    CODE_EXPIRED: { status: 410, message: "Wrong or expired code" },
+    MINECRAFT_USER_NOT_FOUND: { status: 404, message: "Minecraft User Not Found" },
+    MOJANG_API_ERROR: { status: 502, message: "Mojang API Error" }
   })
   .route({
     description,
@@ -69,74 +68,34 @@ export const verifyCode = base
   .input(VerifyCodeInput)
   .output(VerifyCodeOutput)
   .handler(async ({ input, errors, context }) => {
-    const startTime = Date.now();
-    const { db } = context;
-    const resolved = resolve("/api/[...rest]", { rest: "v1/codes/verify" });
-
-    try {
-      logger.apiRequest(resolved, "POST", {
-        uuid: input.uuid,
-        codeProvided: !!input.code
-      });
-
-      const apiKey = context.apiKeyData;
-
-      // Atomically claim this exact, unexpired code. DELETE ... RETURNING ensures
-      // concurrent verification attempts cannot both accept the same code.
-      const [codeRecord] = await db
-        .delete(verificationCodes)
-        .where(
-          and(
-            eq(verificationCodes.code, input.code),
-            eq(verificationCodes.appApiKeyId, apiKey.id),
-            eq(verificationCodes.mcuserId, input.uuid),
-            gte(verificationCodes.expiration, new Date())
-          )
+    // One statement checks the attempt and counts a miss, so parallel guesses can't get past the limit.
+    const [record] = await db
+      .update(verificationCodes)
+      .set({ attempts: sql`${verificationCodes.attempts} + (${verificationCodes.code} <> ${input.code})::int` })
+      .where(
+        and(
+          eq(verificationCodes.appApiKeyId, context.apiKeyData.id),
+          eq(verificationCodes.mcuserId, input.uuid),
+          gte(verificationCodes.expiration, new Date()),
+          isNotNull(verificationCodes.code),
+          lt(verificationCodes.attempts, MAX_CODE_ATTEMPTS)
         )
-        .returning({ id: verificationCodes.id, userId: verificationCodes.mcuserId });
+      )
+      .returning({ id: verificationCodes.id, code: verificationCodes.code });
+    if (record?.code !== input.code) throw errors.CODE_EXPIRED();
 
-      if (!codeRecord) {
-        logger.warn("Code verification failed - code not found or expired", {
-          uuid: input.uuid,
-          codeProvided: true
-        });
-        throw errors.CODE_EXPIRED();
-      }
+    // Runs before the code is claimed, so a Mojang outage doesn't use up a correct code.
+    const username = await getUsernameFromUuid(input.uuid);
+    if (!username) throw errors.MINECRAFT_USER_NOT_FOUND();
 
-      // Get the current username from Mojang (in case it changed)
-      const username = await getUsernameFromMcid(input.uuid);
-      if (!username) {
-        logger.error("User UUID no longer valid in Mojang API", null, { uuid: input.uuid });
-        throw errors.MINECRAFT_USER_NOT_FOUND();
-      }
+    // Atomic claim: of several concurrent calls with the right code, only one gets the row back.
+    const claimed = await db
+      .delete(verificationCodes)
+      .where(and(eq(verificationCodes.id, record.id), eq(verificationCodes.code, input.code)))
+      .returning({ id: verificationCodes.id });
+    if (claimed.length === 0) throw errors.CODE_EXPIRED();
 
-      const duration = Date.now() - startTime;
-      logger.apiResponse(resolved, "POST", 200, duration, {
-        uuid: input.uuid,
-        username,
-        codeUsed: true
-      });
+    useLogger().set({ player: { uuid: input.uuid, username } });
 
-      logger.userAction("code_verified", input.uuid, { username });
-
-      return {
-        userId: codeRecord.userId,
-        username
-      };
-    } catch (err) {
-      const duration = Date.now() - startTime;
-      logger.apiError(resolved, "POST", err, {
-        uuid: input.uuid,
-        duration
-      });
-
-      if (err instanceof ORPCError) {
-        throw err;
-      }
-
-      throw errors.INTERNAL_ERROR({
-        message: "Code verification failed",
-        cause: err
-      });
-    }
+    return { userId: input.uuid, username };
   });

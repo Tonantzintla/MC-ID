@@ -3,16 +3,16 @@ title: Better Auth
 description: Add Sign in with MC-ID to a Better Auth application.
 ---
 
-import { Code, LinkButton } from "@astrojs/starlight/components";
+import { Code } from "@astrojs/starlight/components";
 
 This guide adds MC-ID as an OpenID Connect provider to a Better Auth application using the `genericOAuth` plugin. It targets `better-auth` 1.7.x; the code below was checked against 1.7.30.
 
 ## Registering an App
 
-Create an app in [Developer Apps](https://mc-id.com/dashboard/developer/apps). You need a verified MC-ID email to create one.
+Create an app in [Developer Apps](https://mc-id.com/dashboard/developer/apps). You need an MC-ID account with a verified email address and a linked Minecraft account to create one.
 
 1. Add the redirect URI. Better Auth handles the callback at `<base URL>/api/auth/callback/<providerId>`, so with the provider ID `mc-id` used below, register for example `https://example.com/api/auth/callback/mc-id` (and `http://localhost:3000/api/auth/callback/mc-id` for local development). The URI sent by Better Auth must match a registered URI exactly, including scheme, port, and trailing slash.
-2. Enable the `email` scope. New apps only have `openid` and `profile`, and Better Auth needs an email address to create a user. Enable `connections` if you need linked accounts like Discord, and `offline_access` (together with the refresh-token grant) if you need refresh tokens.
+2. Enable the `email` [scope](/reference/scopes-and-claims/#scopes). New apps only have `openid` and `profile`, and Better Auth needs an email address to create a user. Enable `connections` if you need linked accounts like Discord, and `offline_access` if you need refresh tokens.
 3. Keep the default token endpoint authentication method, `client_secret_basic`, unless you have a reason to change it. The method in your Better Auth config must match the registered one.
 4. Copy the client ID and client secret. The secret is shown once. If you lose it, reset it from the app's edit page.
 
@@ -62,26 +62,27 @@ MC-ID also supports `private_key_jwt` client authentication. See [Scopes, claims
 
 The plugin registers MC-ID as a regular social provider, so the client needs no extra plugin. Start the flow with `signIn.social`:
 
-<Code code={`import { createAuthClient } from "better-auth/client";
+```typescript
+import { createAuthClient } from "better-auth/client";
 
 const authClient = createAuthClient();
 
 await authClient.signIn.social({
-provider: "mc-id",
-callbackURL: "/dashboard",
-});`} lang="typescript" />
+  provider: "mc-id",
+  callbackURL: "/dashboard"
+});
+```
 
 Use the same `provider` value as `providerId` in the server config.
 
 ## UserInfo Response
 
-MC-ID's ID token only contains protocol claims (`sub`, `iss`, `aud`, `exp`, `iat`, `auth_time`, `nonce`). Profile data comes from the UserInfo endpoint, which the plugin calls after the token exchange. A response for `openid profile email connections` looks like this:
+MC-ID's ID token only contains protocol claims such as `sub`, `iss`, `aud`, `exp`, `iat`, `auth_time` and `nonce`. Profile data comes from the UserInfo endpoint, which the plugin calls after the token exchange. A response for `openid profile email connections` looks like this:
 
 <Code
   code={`{
   "sub": "AaltJ3XUoyDQiqDVk865CILljZBXrjZz",
   "name": "Notch",
-  "picture": "https://example.com/avatar.png",
   "email": "user@example.com",
   "email_verified": true,
   "accounts": [
@@ -101,7 +102,7 @@ MC-ID's ID token only contains protocol claims (`sub`, `iss`, `aud`, `exp`, `iat
   lang="json"
 />
 
-- `profile` returns `name` (the MC-ID display name, not the Minecraft username), `picture`, `given_name`, `family_name`, and `accounts`. `accounts` lists the user's Minecraft accounts and can be `[]`; `accounts[].username` is the Minecraft username.
+- `profile` returns `name`, `picture`, `given_name`, `family_name`, and `accounts`. `accounts` lists the user's Minecraft accounts and can be `[]`. `name` is normally the username of the primary Minecraft account, but users can change it through the API, so identify players by `accounts[].uuid`.
 - `email` returns `email` and `email_verified`.
 - `connections` returns linked external accounts such as Discord. Minecraft accounts are not in this list.
 
@@ -137,17 +138,6 @@ To store `accounts` on the user, declare an additional user field and fill it in
 />
 
 Run your database migration after adding the field. `overrideUserInfo: true` updates the user's name, image, and mapped fields on every sign-in, so changes in MC-ID reach your app. Do not set `input: false` on the field: Better Auth skips provider profile values for fields that do not accept input.
-
-## Available Scopes
-
-<LinkButton
-  href="/reference/scopes-and-claims/#scopes"
-  variant="minimal"
-  size="sm"
-  icon="right-arrow"
-  class="underline">
-  See MC-ID scopes
-</LinkButton>
 
 ## Troubleshooting
 

@@ -34,7 +34,7 @@
                 target="_blank"
                 rel="noopener"
                 class="inline-flex items-center gap-1 underline-offset-4 hover:underline">
-                {provider.name}<ArrowUpRight aria-hidden="true" class="size-3.5 flex-none text-muted-foreground" />
+                {provider.name}<ArrowUpRight class="size-3.5 flex-none text-muted-foreground" />
               </a>
             {/if}
           </th>

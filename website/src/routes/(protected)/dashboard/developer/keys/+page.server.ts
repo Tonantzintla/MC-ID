@@ -1,84 +1,56 @@
 import { defaultPermissions } from "$api/utils";
 import type { Actions } from "@sveltejs/kit";
 import { error, fail, redirect } from "@sveltejs/kit";
+import { eq } from "drizzle-orm";
 import { superValidate } from "sveltekit-superforms";
 import { zod } from "sveltekit-superforms/adapters/zod4";
 import { db } from "#db";
 import { auth } from "#lib/server/auth";
+import { apikey } from "#lib/shared/db/schema";
 import type { PageServerLoad } from "./$types";
 import { keySchema } from "./schema";
 
-export const load = (async (event) => {
-  const { locals, request } = event;
-  const { headers } = request;
+const MAX_KEYS = 10;
 
+export const load = (async ({ locals }) => {
   if (!locals.user) redirect(303, "/login");
 
-  try {
-    const keys = await auth.api.listApiKeys({
-      // This endpoint requires session cookies.
-      headers
-    });
-
-    return {
-      keyForm: await superValidate(zod(keySchema)),
-      keysData: keys
-    };
-  } catch (err) {
-    console.error("Unexpected error during keys data fetch:", err);
-    error(500, "Something went wrong trying to fetch your keys");
-  }
+  return { keyForm: await superValidate(zod(keySchema)) };
 }) satisfies PageServerLoad;
 
 export const actions: Actions = {
   createKey: async (event) => {
     const { locals } = event;
+    if (!locals.user) error(401, "Unauthorized");
+    const userId = locals.user.id;
     const form = await superValidate(event, zod(keySchema));
+    if (!form.valid) return fail(400, { form });
 
-    try {
-      if (!form.valid) {
-        return fail(400, {
-          form
-        });
-      }
-
-      const email = await db.query.user.findFirst({
-        where: (user, { eq }) => eq(user.id, locals.user?.id ?? ""),
-        columns: { emailVerified: true }
-      });
-
-      // Check if user's email is verified
-      if (!email?.emailVerified) {
-        return fail(403, {
-          form,
-          error: "You must verify your email address before creating an API key"
-        });
-      }
-
-      const createdKey = await auth.api.createApiKey({
-        body: {
-          userId: locals.user!.id,
-          name: form.data.name,
-          rateLimitEnabled: true,
-          // Default to 300 requests per 5 minutes
-          // The duration in milliseconds where each request is counted. Once the maxRequests is reached, the request will be rejected until the timeWindow has passed, at which point the timeWindow will be reset. server-only.
-          rateLimitTimeWindow:
-            1000 * // 1 second,
-            60 * // 1 minute,
-            5, // 5 minutes
-          // Maximum amount of requests allowed within a window. Once the maxRequests is reached, the request will be rejected until the timeWindow has passed, at which point the timeWindow will be reset. server-only.
-          rateLimitMax: 300,
-          permissions: defaultPermissions
-        }
-      });
-
-      return { form, success: "Successfully created API key", createdKey };
-    } catch (err) {
-      console.error("Error during key creation:", err);
-      return fail(500, {
-        form,
-        error: "Internal server error during key creation"
-      });
+    const account = await db.query.user.findFirst({
+      where: (user, { eq }) => eq(user.id, userId),
+      columns: { emailVerified: true }
+    });
+    if (!account?.emailVerified) {
+      return fail(403, { form, error: "Verify your email address before you create an API key." });
     }
+
+    if ((await db.$count(apikey, eq(apikey.referenceId, userId))) >= MAX_KEYS) {
+      return fail(400, { form, error: `You can have ${MAX_KEYS} API keys. Delete one you no longer use first.` });
+    }
+
+    const createdKey = await auth.api.createApiKey({
+      body: {
+        userId,
+        name: form.data.name,
+        // 300 requests per 5 minutes. The plugin's own rate limiter only resets after 5 minutes without any request.
+        rateLimitEnabled: false,
+        remaining: 300,
+        refillAmount: 300,
+        refillInterval: 5 * 60 * 1000,
+        permissions: defaultPermissions
+      }
+    });
+
+    return { form, createdKey };
   }
 };

@@ -1,86 +1,49 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
+  import ConfirmDialog from "$components/confirm-dialog.svelte";
+  import OauthAppAvatar from "$components/oauth-app-avatar.svelte";
+  import * as Accordion from "$ui/accordion";
   import * as Alert from "$ui/alert";
-  import * as Avatar from "$ui/avatar";
   import { Button } from "$ui/button";
+  import { Checkbox } from "$ui/checkbox";
   import { CopyButton } from "$ui/extras/copy-button";
   import * as Password from "$ui/extras/password";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
-  import { Label } from "$ui/label";
+  import { Spinner } from "$ui/spinner";
   import { Textarea } from "$ui/textarea";
-  import * as Tooltip from "$ui/tooltip";
   import type { OAuthClient } from "@better-auth/oauth-provider";
   import AlertCircle from "@lucide/svelte/icons/alert-circle";
-  import CircleMinus from "@lucide/svelte/icons/circle-minus";
-  import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-  import { Debounced, TextareaAutosize } from "runed";
-  import { tick, untrack } from "svelte";
-  import { toast } from "svelte-sonner";
-  import { cubicOut } from "svelte/easing";
+  import { Debounced } from "runed";
+  import { untrack } from "svelte";
   import { slide } from "svelte/transition";
   import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
   import { zodClient } from "sveltekit-superforms/adapters/zod4";
-  import { authClient } from "#lib/auth-client";
-  import { createBotttsNeutralAvatar } from "#lib/avatar";
-  import * as Accordion from "#lib/components/ui/accordion";
-  import { Checkbox } from "#lib/components/ui/checkbox";
   import { Scope, scopes } from "#lib/scopes";
-  import { resetSecret } from "./[id]/reset.remote";
+  import { toastEnhance } from "#lib/toast";
+  import { deleteApp, resetSecret } from "./[id]/app.remote";
   import ProtocolFields from "./protocol-fields.svelte";
-  import { appSchema, deleteAppSchema, type AppSchema, type DeleteAppSchema } from "./schema";
-  import { AppFormVariant } from "./types.d";
+  import { appSchema, type AppSchema } from "./schema";
+  import StringListField from "./string-list-field.svelte";
 
-  const {
-    data,
-    variant
-  }: {
-    data: {
-      appForm: SuperValidated<Infer<AppSchema>>;
-      deleteAppForm: SuperValidated<Infer<DeleteAppSchema>>;
-      appData?: OAuthClient;
-    };
-    variant: AppFormVariant;
-  } = $props();
+  const { data }: { data: { appForm: SuperValidated<Infer<AppSchema>>; appData?: OAuthClient } } = $props();
   const { appData } = $derived(data);
+  const isEdit = $derived(!!appData);
 
-  let toastLoading = $state<number | string>();
-  let textAreaEl = $state<HTMLTextAreaElement>(null!);
   let appSecret = $state<string>();
-  let resettingSecret = $state<boolean>(false);
 
-  const isCreate = $derived(variant == (AppFormVariant.CREATE as const));
-  const isEdit = $derived(variant == (AppFormVariant.EDIT as const));
-
-  // Use better-auth's reactive session store for real-time updates
-  const session = authClient.useSession();
-  const emailVerified = $derived($session.data?.user?.emailVerified ?? false);
-
-  const language = $derived({
-    action: isCreate ? "creating" : "editing",
-    success: isCreate ? "created" : "updated",
-    normal: isCreate ? "create" : "edit"
-  } as const);
+  const emailVerified = $derived(page.data.user?.emailVerified ?? false);
 
   // Superforms owns its stores and page subscriptions for the component lifetime.
   const appForm = untrack(() =>
     superForm(data.appForm, {
       validators: zodClient(appSchema),
       dataType: "json",
-      timeoutMs: 2000,
       validationMethod: "onblur",
-      invalidateAll: isEdit ? "pessimistic" : undefined
-    })
-  );
-
-  const deleteAppForm = untrack(() =>
-    superForm(data.deleteAppForm, {
-      validators: zodClient(deleteAppSchema),
-      dataType: "json",
-      timeoutMs: 2000,
-      validationMethod: "onblur"
+      invalidateAll: isEdit ? "pessimistic" : true
     })
   );
 
@@ -90,48 +53,10 @@
     tainted: appTainted,
     isTainted: appIsTainted,
     submitting: appSubmitting,
-    timeout: appTimeout,
     errors: appErrors
   } = appForm;
 
-  const { form: deleteAppFormData, enhance: deleteAppEnhance, submitting: deleteAppSubmitting } = deleteAppForm;
-
-  const debouncediconUrlValue = new Debounced(() => $appFormData.logoUrl, 300);
-
-  const avatar = $derived.by(() => {
-    if ($appErrors.logoUrl === undefined && $appFormData.logoUrl && debouncediconUrlValue.current) {
-      return debouncediconUrlValue.current;
-    }
-    return createBotttsNeutralAvatar(appData?.client_id).toDataUri();
-  });
-
-  const addUrl = () => {
-    $appFormData.redirectUris = [...$appFormData.redirectUris, ""];
-
-    tick().then(() => {
-      const urlInputs = Array.from(
-        document.querySelectorAll<HTMLElement>("#oauth-app-form input[name^='redirectUris[']")
-      );
-      const lastInput = urlInputs[urlInputs.length - 1];
-      if (lastInput) {
-        lastInput.focus();
-      }
-    });
-  };
-
-  const addContact = () => {
-    $appFormData.contacts = [...$appFormData.contacts, ""];
-
-    tick().then(() => {
-      const contactInputs = Array.from(
-        document.querySelectorAll<HTMLElement>("#oauth-app-form input[name^='contacts[']")
-      );
-      const lastInput = contactInputs[contactInputs.length - 1];
-      if (lastInput) {
-        lastInput.focus();
-      }
-    });
-  };
+  const logoPreview = new Debounced(() => ($appErrors.logoUrl ? undefined : $appFormData.logoUrl), 300);
 
   const usesClientSecret = $derived(
     $appFormData.tokenEndpointAuthMethod === "client_secret_basic" ||
@@ -146,58 +71,22 @@
     $appFormData.scopes = $appFormData.scopes.filter((i) => i !== value);
   }
 
-  new TextareaAutosize({
-    element: () => textAreaEl,
-    input: () => $appFormData.description ?? "",
-    maxHeight: 200
-  });
-
   const urlErrors = $derived(Object.values($appErrors.redirectUris ?? {}).some((uri) => uri !== undefined));
   const contactErrors = $derived(Object.values($appErrors.contacts ?? {}).some((email) => email !== undefined));
-
-  $effect(() => {
-    if ($appTimeout && toastLoading !== undefined) {
-      toast.loading(`It's taking longer than expected to ${language.normal} your app...`, {
-        id: toastLoading
-      });
-    }
-  });
-
-  async function rotateSecret() {
-    if (!$appFormData.id) throw new Error("App ID is required to reset the secret.");
-    resettingSecret = true;
-    try {
-      const { secret } = await resetSecret($appFormData.id);
-      appSecret = secret;
-    } finally {
-      resettingSecret = false;
-    }
-  }
+  const saveDisabled = $derived(
+    !appIsTainted($appTainted) || urlErrors || contactErrors || $appSubmitting || (!isEdit && !emailVerified)
+  );
 </script>
 
 <form
-  id="oauth-app-form"
   method="POST"
-  action={isCreate ? "?/createApp" : `?/editApp`}
-  use:appEnhance={{
-    onSubmit: async () => {
-      toastLoading = toast.loading(`${language.action} your app...`);
-    },
-    onResult: async () => {
-      setTimeout(() => toast.dismiss(toastLoading), 300);
-    },
-    onUpdate: async ({ form, result }) => {
-      if (result.type === "success" && form.valid) {
-        toast.success(`App ${language.success} successfully!`);
-      } else {
-        toast.error(`Failed to ${language.normal} app. Please check the form for errors.`);
-      }
-    },
-    onError: async () => {
-      toast.error(`An error occurred while ${language.action} your app. Please try again.`);
-    }
-  }}
-  class="relative mx-auto flex h-1/2 flex-col justify-center gap-4 self-stretch px-4 md:px-0">
+  action={isEdit ? "?/editApp" : "?/createApp"}
+  use:appEnhance={toastEnhance({
+    loading: isEdit ? "Saving your app..." : "Creating your app...",
+    success: isEdit ? "App updated" : "App created",
+    error: isEdit ? "Could not save the app. Try again." : "Could not create the app. Try again."
+  })}
+  class="relative flex flex-col gap-4 px-4 md:px-0">
   {#if page.form?.error}
     <Alert.Root class="border-destructive">
       <AlertCircle />
@@ -205,108 +94,65 @@
       <Alert.Description>{page.form.error}</Alert.Description>
     </Alert.Root>
   {/if}
-  {#if isEdit}
-    <div class="flex items-center justify-center">
-      <Avatar.Root
-        class="pointer-events-none flex size-16 items-center justify-center rounded-none select-none after:rounded-none after:border-0">
-        <Avatar.Image src={avatar} alt="App Avatar" class="size-16 rounded-none" />
-        <Avatar.Fallback class="rounded-none">{$appFormData.name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
-      </Avatar.Root>
+  {#if appData}
+    <OauthAppAvatar
+      client_id={appData.client_id}
+      client_name={appData.client_name}
+      logo_uri={logoPreview.current}
+      class="pointer-events-none mx-auto size-16 select-none" />
+
+    <div class="flex flex-col gap-2">
+      <p class="text-sm leading-none font-medium">Client ID</p>
+      <p class="text-sm text-muted-foreground">Your app's public identifier. It can't be changed.</p>
+      <CopyButton text={appData.client_id} variant="outline" class="w-full justify-start">
+        <span class="font-mono text-sm font-light">{appData.client_id}</span>
+      </CopyButton>
     </div>
-
-    {#if $appFormData}
-      <div class="flex flex-col gap-4">
-        {#if $appFormData.id}
-          <Form.Field form={appForm} name="id">
-            <Form.Control>
-              {#snippet children({ props })}
-                <Form.Label for={props.name}>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger>
-                      <CircleQuestionMark class="size-4 text-muted-foreground" />
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>
-                      <p>Used in API requests and can not be changed.</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                  App ID
-                </Form.Label>
-                <Form.Description>This is your app's unique identifier</Form.Description>
-                <CopyButton
-                  text={$appFormData.id ?? "No ID"}
-                  size="default"
-                  variant="outline"
-                  class="w-full justify-start"
-                  id={props.name}>
-                  <span class="font-mono text-sm font-light">{$appFormData.id}</span>
-                </CopyButton>
-              {/snippet}
-            </Form.Control>
-          </Form.Field>
-        {/if}
-        {#if usesClientSecret}
-          <div class="flex flex-col gap-2">
-            <Label for="secret">
-              <Tooltip.Root>
-                <Tooltip.Trigger>
-                  <CircleQuestionMark class="size-4 text-muted-foreground" />
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <p>Used in API requests and can not be changed.</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-              App Secret
-            </Label>
-            <div class="text-sm text-muted-foreground">This is your app's secret key</div>
-
-            <div class="flex gap-2">
-              <Password.Root class="w-full">
-                <Password.Input value={appSecret} readonly autocomplete="off" id="secret">
-                  <Password.Copy />
-                  <Password.ToggleVisibility />
-                </Password.Input>
-              </Password.Root>
-
-              <Button
-                class="group"
-                variant="secondary"
-                type="button"
-                disabled={resettingSecret || $appSubmitting}
-                onclick={() => {
-                  toast.promise(rotateSecret(), {
-                    loading: "Resetting secret...",
-                    success: "Secret reset successfully!",
-                    error: "Failed to reset secret."
-                  });
-                }}>
-                <RefreshCw
-                  class="size-4 transition-transform duration-300 group-hover:rotate-90 data-[syncing=true]:animate-spin"
-                  data-syncing={resettingSecret} />
-                Reset Secret
-              </Button>
-            </div>
-            {#if appSecret}
-              <div transition:slide={{ duration: 300, easing: cubicOut }}>
-                <Alert.Root>
-                  <Alert.Title><span class="block text-lg">Heads up!</span></Alert.Title>
-                  <Alert.Description>
-                    Make sure to store your app secret securely. You won't be able to see it again after this page.
-                    <br /> <br />
-                    If you lose it, you will need to reset it.
-                  </Alert.Description>
-                </Alert.Root>
-              </div>
-            {/if}
+    {#if usesClientSecret}
+      <div class="flex flex-col gap-2">
+        <p class="text-sm leading-none font-medium">Client secret</p>
+        <p class="text-sm text-muted-foreground">Shown once. Lost it? Reset it to get a new one.</p>
+        {#if appSecret}
+          <div class="flex flex-col gap-2" transition:slide>
+            <Alert.Root>
+              <Alert.Title>Copy your new secret now</Alert.Title>
+              <Alert.Description>
+                Store it securely. It will not be shown again after you leave this page.
+              </Alert.Description>
+            </Alert.Root>
+            <Password.Root>
+              <Password.Input value={appSecret} readonly autocomplete="off" aria-label="Client secret">
+                <Password.Copy />
+                <Password.ToggleVisibility />
+              </Password.Input>
+            </Password.Root>
           </div>
         {/if}
+        <ConfirmDialog
+          title="Reset the client secret?"
+          description="The current secret stops working right away. Sign-in on your site fails until it uses the new one."
+          confirm="Reset Secret"
+          action={async () => (appSecret = await resetSecret(appData.client_id))}
+          toasts={{
+            loading: "Resetting your client secret...",
+            success: "Client secret reset",
+            error: "Could not reset the client secret. Try again."
+          }}>
+          {#snippet trigger(props)}
+            <Button {...props} class="group" variant="secondary" disabled={$appSubmitting}>
+              <RefreshCw class="size-4 transition-transform duration-300 group-hover:rotate-90" />
+              Reset Secret
+            </Button>
+          {/snippet}
+        </ConfirmDialog>
       </div>
     {/if}
   {/if}
   <Form.Field form={appForm} name="name">
     <Form.Control>
       {#snippet children({ props })}
-        <Form.Label for={props.name}>App Name</Form.Label>
-        <Form.Description>This is the name of your app, it will be displayed in the dashboard.</Form.Description>
+        <Form.Label>App Name</Form.Label>
+        <Form.Description>Users see this name on the consent screen.</Form.Description>
         <Input {...props} bind:value={$appFormData.name} maxlength={32} type="text" autocomplete="off" />
         <Form.FieldErrors variant="single" />
       {/snippet}
@@ -316,11 +162,8 @@
   <Form.Field form={appForm} name="uri">
     <Form.Control>
       {#snippet children({ props })}
-        <Form.Label for={props.name}>URI</Form.Label>
-        <Form.Description>
-          This is the URI to your app's website or homepage. It will be displayed in the dashboard and used in the
-          OAuth2 flow.
-        </Form.Description>
+        <Form.Label>URI</Form.Label>
+        <Form.Description>Your app's website. Users see this link on the consent screen.</Form.Description>
         <Input {...props} bind:value={$appFormData.uri} type="url" autocomplete="url" />
         <Form.FieldErrors variant="single" />
       {/snippet}
@@ -335,52 +178,13 @@
         <Accordion.Trigger>Redirect URIs</Accordion.Trigger>
       </div>
       <Accordion.Content>
-        <Form.Fieldset form={appForm} name="redirectUris">
-          <Form.Description>
-            These are the URIs that your app can redirect to after a user authorizes it. Make sure to include all the
-            URIs that your app will use.
-          </Form.Description>
-          {#each $appFormData.redirectUris as _, i (i)}
-            <Form.ElementField form={appForm} name="redirectUris[{i}]">
-              <Form.Control>
-                {#snippet children({ props })}
-                  <div class="relative" transition:slide={{ axis: "y", duration: 300 }}>
-                    <Input
-                      {...props}
-                      bind:value={$appFormData.redirectUris[i]}
-                      class="relative"
-                      placeholder="http://localhost:3000/cb" />
-                    <Button
-                      type="button"
-                      aria-label={`Remove redirect URI ${i + 1}`}
-                      variant="link"
-                      size="icon"
-                      class="group absolute top-1/2 right-2 size-auto -translate-y-1/2 transform"
-                      onclick={() => ($appFormData.redirectUris = $appFormData.redirectUris.filter((_, j) => j !== i))}>
-                      <CircleMinus
-                        class="text-destructive opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
-                    </Button>
-                  </div>
-                  <Form.FieldErrors variant="single" />
-                {/snippet}
-              </Form.Control>
-            </Form.ElementField>
-          {/each}
-
-          {#if $appErrors.redirectUris}
-            <Form.FieldErrors />
-          {/if}
-
-          {#if $appFormData.redirectUris && $appFormData.redirectUris.every((url) => url !== "")}
-            {#if $appFormData.redirectUris.length === 0 || !urlErrors}
-              <div transition:slide>
-                <Button type="button" variant="outline" size="sm" class="mt-2" onclick={addUrl}>Add URL</Button>
-              </div>
-            {/if}
-          {:else}
-            <Form.Description>Please fill in all the URIs before adding a new one.</Form.Description>
-          {/if}
-        </Form.Fieldset>
+        <StringListField
+          {appForm}
+          name="redirectUris"
+          description="These are the URIs that your app can redirect to after a user authorizes it. Make sure to include all the URIs that your app will use."
+          itemLabel="Redirect URI"
+          placeholder="http://localhost:3000/cb"
+          addLabel="Add URL" />
       </Accordion.Content>
     </Accordion.Item>
     <Accordion.Item value="contact-emails" class="group/contact-emails">
@@ -388,52 +192,13 @@
         <Accordion.Trigger>Contact Emails</Accordion.Trigger>
       </div>
       <Accordion.Content>
-        <Form.Fieldset form={appForm} name="contacts">
-          <Form.Description>
-            These are the email addresses that we can use to contact you about your app. They will not be shared with
-            users.
-          </Form.Description>
-          {#each $appFormData.contacts as _, i (i)}
-            <Form.ElementField form={appForm} name="contacts[{i}]">
-              <Form.Control>
-                {#snippet children({ props })}
-                  <div class="relative" transition:slide={{ axis: "y", duration: 300 }}>
-                    <Input
-                      {...props}
-                      bind:value={$appFormData.contacts[i]}
-                      class="relative"
-                      placeholder="contact@example.com" />
-                    <Button
-                      type="button"
-                      aria-label={`Remove contact email ${i + 1}`}
-                      variant="link"
-                      size="icon"
-                      class="group absolute top-1/2 right-2 size-auto -translate-y-1/2 transform"
-                      onclick={() => ($appFormData.contacts = $appFormData.contacts.filter((_, j) => j !== i))}>
-                      <CircleMinus
-                        class="text-destructive opacity-50 transition-opacity duration-300 group-hover:opacity-100" />
-                    </Button>
-                  </div>
-                {/snippet}
-              </Form.Control>
-              <Form.FieldErrors variant="single" />
-            </Form.ElementField>
-          {/each}
-
-          {#if contactErrors}
-            <Form.FieldErrors />
-          {/if}
-
-          {#if $appFormData.contacts && $appFormData.contacts.every((url) => url !== "")}
-            {#if $appFormData.contacts.length === 0 || !contactErrors}
-              <div transition:slide>
-                <Button type="button" variant="outline" size="sm" class="mt-2" onclick={addContact}>Add contact</Button>
-              </div>
-            {/if}
-          {:else}
-            <Form.Description>Please fill in all the contacts before adding a new one.</Form.Description>
-          {/if}
-        </Form.Fieldset>
+        <StringListField
+          {appForm}
+          name="contacts"
+          description="MC-ID uses these addresses to contact you about your app. Users don't see them."
+          itemLabel="Contact email"
+          placeholder="contact@example.com"
+          addLabel="Add contact" />
       </Accordion.Content>
     </Accordion.Item>
 
@@ -443,13 +208,10 @@
       </div>
       <Accordion.Content>
         <Form.Fieldset form={appForm} name="scopes">
-          <div class="mb-4">
-            <Form.Description>Select the scopes that your app will request</Form.Description>
-          </div>
           <div class="flex flex-col gap-2">
             {#each scopes as scope (scope.value)}
               {@const checked = $appFormData.scopes.includes(scope.value)}
-              <div class="flex flex-row items-start gap-3">
+              <div class="flex items-start gap-3">
                 <Form.Control>
                   {#snippet children({ props })}
                     <Checkbox
@@ -489,15 +251,12 @@
         <Form.Field form={appForm} name="description">
           <Form.Control>
             {#snippet children({ props })}
-              <Form.Label for={props.name}>Description</Form.Label>
-              <Form.Description>
-                This is a short description of your app, it will be displayed in the dashboard.
-              </Form.Description>
+              <Form.Label>Description</Form.Label>
+              <Form.Description>A short description of your app. Users see it on the consent screen.</Form.Description>
               <Textarea
                 {...props}
-                class="resize-none"
+                class="max-h-50"
                 bind:value={$appFormData.description}
-                bind:ref={textAreaEl}
                 autocomplete="off"
                 placeholder="Describe your app in a few words" />
               <Form.FieldErrors variant="single" />
@@ -507,8 +266,8 @@
         <Form.Field form={appForm} name="logoUrl">
           <Form.Control>
             {#snippet children({ props })}
-              <Form.Label for={props.name}>Logo URL</Form.Label>
-              <Form.Description>This is the URL to your app's logo.</Form.Description>
+              <Form.Label>Logo URL</Form.Label>
+              <Form.Description>Must have the same origin as your website URI.</Form.Description>
               <Input {...props} bind:value={$appFormData.logoUrl} type="url" autocomplete="url" />
               <Form.FieldErrors variant="single" />
             {/snippet}
@@ -517,8 +276,7 @@
         <Form.Field form={appForm} name="tosUri">
           <Form.Control>
             {#snippet children({ props })}
-              <Form.Label for={props.name}>Terms of Service URL</Form.Label>
-              <Form.Description>This is the URL to your app's terms of service.</Form.Description>
+              <Form.Label>Terms of Service URL</Form.Label>
               <Input {...props} bind:value={$appFormData.tosUri} type="url" autocomplete="url" />
               <Form.FieldErrors variant="single" />
             {/snippet}
@@ -527,8 +285,7 @@
         <Form.Field form={appForm} name="policyUri">
           <Form.Control>
             {#snippet children({ props })}
-              <Form.Label for={props.name}>Privacy Policy URL</Form.Label>
-              <Form.Description>This is the URL to your app's privacy policy.</Form.Description>
+              <Form.Label>Privacy Policy URL</Form.Label>
               <Input {...props} bind:value={$appFormData.policyUri} type="url" autocomplete="url" />
               <Form.FieldErrors variant="single" />
             {/snippet}
@@ -538,60 +295,30 @@
     </Accordion.Item>
   </Accordion.Root>
 
-  <Form.Button
-    disabled={!appIsTainted($appTainted) ||
-      urlErrors ||
-      contactErrors ||
-      $appSubmitting ||
-      (isCreate && !emailVerified)}
-    variant={!appIsTainted($appTainted) || urlErrors || contactErrors || $appSubmitting || (isCreate && !emailVerified)
-      ? "secondary"
-      : "default"}>
-    {#if !$appSubmitting}
-      Save
-    {:else}
-      <LoaderCircle class="size-4 animate-spin" />
-    {/if}
+  <Form.Button disabled={saveDisabled}>
+    {#if $appSubmitting}<Spinner data-icon="inline-start" />{/if}
+    Save
   </Form.Button>
 </form>
 
-{#if !isCreate}
-  <form
-    method="POST"
-    action="?/deleteApp"
-    use:deleteAppEnhance={{
-      onSubmit: async () => {
-        toastLoading = toast.loading("Deleting your app...");
-      },
-      onResult: async () => {
-        setTimeout(() => toast.dismiss(toastLoading), 300);
-      },
-      onUpdate: async ({ result }) => {
-        if (result.type === "success") {
-          toast.success("App deleted successfully!");
-        } else {
-          toast.error("Failed to delete your app. Please try again.");
-        }
-      },
-      onError: async () => {
-        toast.error("An error occurred while deleting your app. Please try again.");
-      }
-    }}
-    class="relative mx-auto flex h-1/2 flex-col justify-center gap-4 self-stretch px-4 md:px-0">
-    <Form.Field form={deleteAppForm} name="id" class="hidden">
-      <Form.Control>
-        {#snippet children({ props })}
-          <Input {...props} value={$deleteAppFormData.id} readonly type="hidden" />
-        {/snippet}
-      </Form.Control>
-    </Form.Field>
-
-    <Form.Button disabled={$deleteAppSubmitting} class="mt-2" variant="destructive">
-      {#if !$deleteAppSubmitting}
-        Delete App
-      {:else}
-        <LoaderCircle class="size-4 animate-spin" />
-      {/if}
-    </Form.Button>
-  </form>
+{#if appData}
+  <div class="flex flex-col px-4 md:px-0">
+    <ConfirmDialog
+      title="Delete this app?"
+      description="People can no longer sign in to {appData.client_name} with MC-ID. This can't be undone."
+      confirm="Delete App"
+      action={async () => {
+        await deleteApp(appData.client_id);
+        await goto(resolve("/(protected)/dashboard/developer/apps"), { refreshAll: true });
+      }}
+      toasts={{
+        loading: "Deleting your app...",
+        success: "App deleted",
+        error: "Could not delete the app. Try again."
+      }}>
+      {#snippet trigger(props)}
+        <Button {...props} class="mt-2" variant="destructive">Delete App</Button>
+      {/snippet}
+    </ConfirmDialog>
+  </div>
 {/if}

@@ -1,22 +1,19 @@
 import { building } from "$app/env";
 import { defineEnvVars } from "@sveltejs/kit/env";
 
-// Kept optional like the old $env/dynamic modules; the modules that use them check at runtime.
+// A missing optional value turns its feature off or fails when it is first used.
 const optional = (value: string | undefined) => value;
 
+// `vite build` runs without settings (Docker build stage) and uses `buildValue`; the started app refuses to run without.
+const required = (buildValue: string) => (value: string | undefined) => {
+  if (!value && !building) throw new Error("Value is required");
+  return value || buildValue;
+};
+
 export const variables = defineEnvVars({
-  PUBLIC_BASE_URL: { public: true, schema: optional },
-  PUBLIC_API_URL: { public: true, schema: optional },
-  BETTER_AUTH_SECRET: { schema: optional },
-  BETTER_AUTH_URL: { schema: optional },
-  DATABASE_URL: {
-    // Not set during `vite build` (Docker build stage), required once the app starts.
-    schema: (value) => {
-      if (!value && !building) throw new Error("DATABASE_URL is required");
-      return value as string;
-    }
-  },
-  REDIS_URL: { schema: optional },
+  PUBLIC_BASE_URL: { public: true, schema: required("http://localhost:3000") },
+  BETTER_AUTH_SECRET: { schema: required("build-time-placeholder-secret-for-sveltekit-build") },
+  DATABASE_URL: { schema: required("") },
   DISCORD_CLIENT_ID: { schema: optional },
   DISCORD_CLIENT_SECRET: { schema: optional },
   ADDRESS_HEADER: { schema: optional },

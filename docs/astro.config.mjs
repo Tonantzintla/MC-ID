@@ -1,6 +1,5 @@
 // @ts-check
 import starlight from "@astrojs/starlight";
-import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 
@@ -44,7 +43,7 @@ export default defineConfig({
             },
             {
               label: "OIDC API",
-              link: "https://mc-id.com/api#better-auth-api/tag/oidc",
+              link: "https://mc-id.com/api#better-auth-api/tag/oauth-provider",
               attrs: { target: "_blank" }
             }
           ]
@@ -68,8 +67,5 @@ export default defineConfig({
       customCss: ["./src/styles/global.css"],
       plugins: [starlightLinksValidator()]
     })
-  ],
-  vite: {
-    plugins: [tailwindcss()]
-  }
+  ]
 });

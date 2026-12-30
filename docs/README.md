@@ -21,11 +21,10 @@ Run these from the `docs/` directory.
 
 Pages live in `src/content/docs/` as `.mdx` files. The file path is the URL: `src/content/docs/guides/foo.mdx` is served at `/guides/foo/`. Add each new page to the `sidebar` in `astro.config.mjs`, or it won't appear in the navigation.
 
-## Cloudflare Pages
+## Deployment
 
-Use the project-installed Astro dependencies when building on Cloudflare Pages.
+The docs run on Cloudflare Workers as static assets, configured in `wrangler.jsonc`.
 
+- Root directory: `docs`
 - Build command: `pnpm build`
-- Build output directory: `docs/dist`
-
-Do not use `pnpm dlx astro build` on Cloudflare Pages. That installs a temporary Astro CLI outside the project, which fails to load this project's integrations.
+- Deploy command: `pnpm exec wrangler deploy`

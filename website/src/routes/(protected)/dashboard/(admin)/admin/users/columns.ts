@@ -1,115 +1,66 @@
-import { DateTooltip } from "$components/data-table";
+import { resolve } from "$app/paths";
+import DateTooltip from "$components/data-table/date-tooltip.svelte";
 import type { DataTableFeatures } from "$components/data-table/features";
+import RowActions from "$components/data-table/row-actions.svelte";
 import DataTableSortingButton from "$components/data-table/sorting-button.svelte";
-import { Checkbox } from "$ui/checkbox";
 import { renderComponent, renderSnippet } from "@tanstack/svelte-table";
 import type { ColumnDef } from "@tanstack/svelte-table";
 import type { UserWithRole } from "better-auth/plugins";
-import { toDate } from "date-fns";
-import type { UserRole } from "#lib/roles";
-import DataTableActions from "./data-table-actions.svelte";
+import { parseRoles } from "#lib/roles";
 import { rolesSnippet } from "./snippets.svelte";
 
 export const columns: ColumnDef<DataTableFeatures, UserWithRole>[] = [
   {
-    id: "select",
-    header: ({ table }) =>
-      renderComponent(Checkbox, {
-        checked: table.getIsAllPageRowsSelected(),
-        indeterminate: table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected(),
-        onCheckedChange: (value) => table.toggleAllPageRowsSelected(!!value),
-        "aria-label": "Select all"
-      }),
-    cell: ({ row }) =>
-      renderComponent(Checkbox, {
-        checked: row.getIsSelected(),
-        onCheckedChange: (value) => row.toggleSelected(!!value),
-        "aria-label": "Select row"
-      }),
-    enableSorting: false,
-    enableHiding: false
-  },
-  {
     id: "ID",
     accessorKey: "id",
-    header: "ID",
-    enableSorting: false,
-    enableHiding: true
+    header: "ID"
   },
   {
     id: "Name",
     accessorKey: "name",
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Name",
-        column
-      });
-    },
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column }),
     enableHiding: false
   },
   {
     id: "Email",
     accessorKey: "email",
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Email",
-        column
-      });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column })
   },
   {
     id: "Email Verified",
-    accessorKey: "emailVerified",
-    header: "Email Verified",
+    accessorFn: (row) => (row.emailVerified ? "Yes" : "No"),
     enableColumnFilter: false,
-    filterFn: "includesString",
-    cell: ({ getValue }) => (getValue() ? "Yes" : "No")
+    filterFn: "arrHas"
   },
   {
     id: "Banned",
-    accessorKey: "banned",
-    header: "Banned",
+    accessorFn: (row) => (row.banned ? "Yes" : "No"),
     enableColumnFilter: false,
-    filterFn: "includesString",
-    cell: ({ getValue }) => (getValue() ? "Yes" : "No")
+    filterFn: "arrHas"
   },
   {
     id: "Created",
     accessorKey: "createdAt",
     enableColumnFilter: false,
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Created",
-        column,
-        datatype: "date"
-      });
-    },
-    cell: ({ getValue }) => {
-      const date = toDate(getValue() as string);
-      return renderComponent(DateTooltip, { date });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column, datatype: "date" }),
+    cell: ({ row }) => renderComponent(DateTooltip, { date: row.original.createdAt })
   },
   {
     id: "Roles",
-    header: "Roles",
+    accessorFn: (row) => parseRoles(row.role),
+    getUniqueValues: (row) => parseRoles(row.role),
     enableColumnFilter: false,
     filterFn: "arrIncludesAll",
-    accessorFn: (row) => {
-      const roleData = row.role as string;
-      return roleData ? roleData.split(",").map((r) => r.trim().toLowerCase()) : [];
-    },
-    cell: ({ getValue }) => {
-      const roles = getValue() as UserRole[];
-      return renderSnippet(rolesSnippet, { roles });
-    }
+    cell: ({ row }) => renderSnippet(rolesSnippet, { roles: parseRoles(row.original.role) })
   },
   {
     id: "actions",
-    cell: ({ row }) => {
-      // You can pass whatever you need from `row.original` to the component
-      return renderComponent(DataTableActions, { id: row.original.id });
-    },
-    enableSorting: false,
-    enableHiding: false
+    cell: ({ row: { original } }) =>
+      renderComponent(RowActions, {
+        href: resolve("/(protected)/dashboard/(admin)/admin/users/[userID]", { userID: original.id }),
+        noun: "user",
+        id: original.id,
+        idLabel: "user ID"
+      })
   }
 ];

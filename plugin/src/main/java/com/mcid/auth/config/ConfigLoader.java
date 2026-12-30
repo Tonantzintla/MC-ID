@@ -6,33 +6,25 @@ import dev.dejvokep.boostedyaml.settings.dumper.DumperSettings;
 import dev.dejvokep.boostedyaml.settings.general.GeneralSettings;
 import dev.dejvokep.boostedyaml.settings.loader.LoaderSettings;
 import dev.dejvokep.boostedyaml.settings.updater.UpdaterSettings;
-import org.slf4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.util.Objects;
 
 public class ConfigLoader {
     private final YamlDocument config;
-    private final Logger logger;
 
-    public ConfigLoader(File dataFolder, Logger logger) {
-        this.logger = logger;
-
+    public ConfigLoader(File dataFolder) {
         try {
             this.config = YamlDocument.create(new File(dataFolder, "config.yml"),
                     Objects.requireNonNull(getClass().getResourceAsStream("/config.yml")),
                     GeneralSettings.DEFAULT,
                     LoaderSettings.builder().setAutoUpdate(true).build(),
                     DumperSettings.DEFAULT,
-                    UpdaterSettings.builder()
-                            .setVersioning(new BasicVersioning("file-version"))
-                            .setOptionSorting(UpdaterSettings.OptionSorting.SORT_BY_DEFAULTS).build()
+                    UpdaterSettings.builder().setVersioning(new BasicVersioning("file-version")).build()
             );
-            this.config.update();
-            this.config.save();
         } catch (IOException ex) {
-            logger.error("Failed to load the config file.", ex);
             throw new IllegalStateException("Failed to load config.yml", ex);
         }
     }
@@ -41,22 +33,12 @@ public class ConfigLoader {
         return config;
     }
 
-    public void save() {
-        try {
-            config.save();
-            this.logger.info("Successfully saved the configuration!");
-        } catch (IOException e) {
-            this.logger.error("Could not save the configuration.");
+    public URI getHttpUrl(String key) {
+        URI url = URI.create(config.getString(key, "").trim());
+        String scheme = url.getScheme();
+        if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) || url.getHost() == null) {
+            throw new IllegalArgumentException(key + " must be an absolute HTTP(S) URL");
         }
+        return url;
     }
-
-    public void reload() {
-        try {
-            config.reload();
-            this.logger.info("Successfully reloaded the configuration!");
-        } catch (IOException ex) {
-            this.logger.error("Couldn't reload the configuration.");
-        }
-    }
-
 }

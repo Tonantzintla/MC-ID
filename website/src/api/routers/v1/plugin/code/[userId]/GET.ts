@@ -1,34 +1,16 @@
-import { createHash } from "node:crypto";
 import { base } from "$api/base";
 import { authMiddleware } from "$api/middlewares/auth";
 import { MinecraftUUIDStrictSchema } from "$api/schemas";
-import { generateSixDigitCode, logger } from "$api/utils";
+import { generateSixDigitCode, hashApiKey, MAX_CODE_ATTEMPTS } from "$api/utils";
 import { appLabel, SITE_APP_LABEL } from "$api/utils/app-label";
 import { MCID_API_KEY } from "$app/env/private";
-import { resolve } from "$app/paths";
-import { ORPCError } from "@orpc/server";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
-import type { DB } from "#db";
-import { apikey, verificationCodes } from "#lib/shared/db/schema";
+import { db } from "#db";
+import { verificationCodes } from "#lib/shared/db/schema";
 
-let siteKeyId: Promise<string | null> | undefined;
-// The id of MC-ID's own key (MCID_API_KEY, used by the dashboard to link accounts), so its label can't be faked.
-// better-auth stores keys as unpadded base64url SHA-256.
-function getSiteKeyId(db: DB) {
-  if (!MCID_API_KEY) return Promise.resolve(null);
-  siteKeyId ??= db.query.apikey
-    .findFirst({
-      where: eq(apikey.key, createHash("sha256").update(MCID_API_KEY).digest("base64url")),
-      columns: { id: true }
-    })
-    .then((row) => row?.id ?? null)
-    .catch((err) => {
-      siteKeyId = undefined;
-      throw err;
-    });
-  return siteKeyId;
-}
+// MC-ID's own key (used by the dashboard to link accounts) is matched by hash, so its label can't be faked.
+const siteKeyHash = MCID_API_KEY && hashApiKey(MCID_API_KEY);
 
 const PluginCodeParams = z
   .object({
@@ -75,8 +57,7 @@ When a player joins the server, the plugin calls this endpoint to check if they 
 export const getCode = base
   .use(authMiddleware({ plugin: ["read"] }))
   .errors({
-    NOT_FOUND: { status: 404, error: "Not Found" },
-    INTERNAL_ERROR: { status: 500, error: "Internal Server Error" }
+    NOT_FOUND: { status: 404, message: "Not Found" }
   })
   .route({
     description,
@@ -84,115 +65,56 @@ export const getCode = base
     path: "/plugin/code/{userId}",
     summary: "Retrieve authentication code for Minecraft player",
     tags: ["Plugin"],
-    successDescription: "Returns the latest active verification code",
+    successDescription: "Returns one active code per app",
     operationId: "getPluginCode"
   })
   .input(PluginCodeParams)
   .output(PluginCodeOutput)
-  .handler(async ({ input, errors, context }) => {
-    const startTime = Date.now();
-    const { db } = context;
-    const resolved = resolve("/api/[...rest]", { rest: `v1/plugin/code/${input.userId}` });
-
-    try {
-      logger.apiRequest(`/plugin/code/${input.userId}`, "GET", { userId: input.userId });
-
-      // Check if user exists
-      const user = await db.query.mcuser.findFirst({
-        where: (u) => eq(u.id, input.userId)
-      });
-
-      if (!user) {
-        logger.info("Plugin code request for non-existent user", { userId: input.userId });
-        throw errors.NOT_FOUND();
-      }
-
-      // Find active verification codes, newest first
-      const codeRecords = await db.query.verificationCodes.findMany({
-        where: (vc) => and(eq(vc.mcuserId, user.id), gte(vc.expiration, new Date())),
-        with: {
-          apiKey: {
-            columns: {
-              name: true
-            }
+  .handler(async ({ input, errors }) => {
+    const codeRecords = await db.query.verificationCodes.findMany({
+      where: (vc) =>
+        and(eq(vc.mcuserId, input.userId), gte(vc.expiration, new Date()), lt(vc.attempts, MAX_CODE_ATTEMPTS)),
+      with: {
+        apiKey: {
+          columns: {
+            name: true,
+            key: true
           }
-        },
-        orderBy: (vc) => [desc(vc.createdAt)]
-      });
-
-      const duration = Date.now() - startTime;
-
-      if (codeRecords.length > 0) {
-        const siteKeyId = await getSiteKeyId(db);
-        let generated = 0;
-        const codes: { app: string; code: string }[] = [];
-
-        for (const record of codeRecords) {
-          let code = record.code;
-          // A null code is a new request: it gets a fresh code of its own, never another app's or a replaced one.
-          if (!code) {
-            const fresh = await generateSixDigitCode();
-            // Only fill a still-empty row, so a concurrent call can't swap a code the player was already shown.
-            const [updated] = await db
-              .update(verificationCodes)
-              .set({ code: fresh })
-              .where(and(eq(verificationCodes.id, record.id), isNull(verificationCodes.code)))
-              .returning({ code: verificationCodes.code });
-            if (updated?.code) {
-              code = updated.code;
-              generated++;
-            } else {
-              const current = await db.query.verificationCodes.findFirst({
-                where: (vc) => eq(vc.id, record.id),
-                columns: { code: true }
-              });
-              code = current?.code ?? null;
-            }
-          }
-          // The row was replaced or verified in the meantime: there is nothing to show for that app.
-          if (!code) continue;
-
-          codes.push({
-            app: record.appApiKeyId === siteKeyId ? SITE_APP_LABEL : appLabel(record.apiKey?.name),
-            code
-          });
         }
+      },
+      orderBy: (vc) => [desc(vc.expiration)]
+    });
 
-        if (codes.length === 0) {
-          logger.info("Plugin code request - codes changed while reading", { userId: input.userId });
-          throw errors.NOT_FOUND();
-        }
+    const codes: { app: string; code: string }[] = [];
 
-        if (generated > 0) logger.info("Generated new codes for pending requests", { userId: input.userId, generated });
-
-        logger.apiResponse(resolved, "GET", 200, duration, {
-          userId: input.userId,
-          hasCode: true,
-          apps: codes.map((c) => c.app),
-          generated
-        });
-
-        return {
-          codes
-        };
-      } else {
-        logger.info("Plugin code request - no active code found", { userId: input.userId });
-        throw errors.NOT_FOUND();
+    for (const record of codeRecords) {
+      let code = record.code;
+      // A null code is a new request: it gets a fresh code of its own, never another app's or a replaced one.
+      if (!code) {
+        // Only fill a still-empty row, so a concurrent call can't swap a code the player was already shown.
+        const [updated] = await db
+          .update(verificationCodes)
+          .set({ code: generateSixDigitCode() })
+          .where(and(eq(verificationCodes.id, record.id), isNull(verificationCodes.code)))
+          .returning({ code: verificationCodes.code });
+        const current =
+          updated ??
+          (await db.query.verificationCodes.findFirst({
+            where: (vc) => eq(vc.id, record.id),
+            columns: { code: true }
+          }));
+        code = current?.code ?? null;
       }
-    } catch (err) {
-      const duration = Date.now() - startTime;
-      logger.apiError(resolved, "GET", err, {
-        userId: input.userId,
-        duration
-      });
+      // The row was replaced or verified in the meantime: there is nothing to show for that app.
+      if (!code) continue;
 
-      if (err instanceof ORPCError) {
-        throw err;
-      }
-
-      throw errors.INTERNAL_ERROR({
-        message: "Plugin code retrieval failed",
-        cause: err
+      codes.push({
+        app: record.apiKey.key === siteKeyHash ? SITE_APP_LABEL : appLabel(record.apiKey.name),
+        code
       });
     }
+
+    if (codes.length === 0) throw errors.NOT_FOUND();
+
+    return { codes };
   });

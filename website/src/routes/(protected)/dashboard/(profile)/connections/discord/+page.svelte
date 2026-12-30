@@ -13,7 +13,9 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import { toast } from "svelte-sonner";
   import { authClient } from "#lib/auth-client";
+  import { toastAction } from "#lib/toast";
   import type { PageProps } from "./$types";
+  import { unlinkDiscord } from "./discord.remote";
 
   const { data }: PageProps = $props();
 
@@ -49,19 +51,17 @@
     }
   }
 
-  async function unlinkDiscord() {
-    if (pending || !account) return;
+  async function unlink() {
     pending = true;
-    try {
-      const result = await authClient.unlinkAccount({ accountId: account.accountId });
-      if (result.error) throw new Error(result.error.message || "Unable to unlink Discord.");
-      await refreshAll();
-      toast.success("Discord account unlinked");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to unlink Discord.");
-    } finally {
-      pending = false;
-    }
+    await toastAction(
+      unlinkDiscord().then(() => refreshAll()),
+      {
+        loading: "Unlinking your Discord account...",
+        success: "Discord account unlinked",
+        error: "Could not unlink your Discord account. Try again later."
+      }
+    );
+    pending = false;
   }
 </script>
 
@@ -79,10 +79,10 @@
       <Avatar.Root class="relative z-20 aspect-video size-full max-h-64 overflow-clip rounded-none after:border-0">
         <Avatar.Image
           class="pointer-events-none size-full rounded-none object-cover select-none"
-          src={account.data?.banner
-            ? `https://cdn.discordapp.com/banners/${account.discordId}/${account.data.banner}?size=512&animated=true`
+          src={account.banner
+            ? `https://cdn.discordapp.com/banners/${account.discordId}/${account.banner}?size=512&animated=true`
             : undefined}
-          alt="{account.user?.name}'s Banner" />
+          alt="" />
         <Avatar.Fallback class="size-full rounded-none bg-muted/20">
           {#snippet child({ props })}
             <div {...props}></div>
@@ -95,10 +95,10 @@
           <Avatar.Image
             loading="lazy"
             class="rounded-full"
-            src={account.data?.avatar
-              ? `https://cdn.discordapp.com/avatars/${account.discordId}/${account.data.avatar}?size=256&animated=true`
-              : (account.user.image ?? undefined)}
-            alt="User's Discord Avatar" />
+            src={account.avatar
+              ? `https://cdn.discordapp.com/avatars/${account.discordId}/${account.avatar}?size=256&animated=true`
+              : (account.image ?? undefined)}
+            alt="" />
 
           <Avatar.Fallback class="flex items-center justify-center rounded-full bg-black select-none">
             <UserRound />
@@ -106,15 +106,22 @@
         </Avatar.Root>
       </div>
     </div>
-    <div class="relative mt-16 flex flex-row items-center gap-4 p-4">
+    <div class="relative mt-16 flex items-center gap-4 p-4">
       <div class="flex flex-col gap-1 break-all">
-        <p class="text-2xl font-semibold">{account.user?.name}</p>
-        <span class="text-sm">{account.data?.username}</span>
-        <div class="flex flex-row items-center gap-1 text-muted-foreground">
+        {#if account.username}
+          <p class="text-2xl font-semibold">{account.name}</p>
+          <span class="text-sm">{account.username}</span>
+        {:else}
+          <p class="font-semibold break-normal">Your Discord profile could not be loaded.</p>
+          <p class="text-sm break-normal text-muted-foreground">
+            Try again later. If it keeps failing, unlink Discord and link it again.
+          </p>
+        {/if}
+        <div class="flex items-center gap-1 text-muted-foreground">
           <p class="text-sm">{account.discordId}</p>
-          <CopyButton text={String(account.discordId)} variant="ghost" size="sm" class="-my-2" />
+          <CopyButton text={account.discordId} variant="ghost" size="sm" class="-my-2" />
         </div>
-        <Button class="mt-4" variant="destructive" disabled={pending} onclick={unlinkDiscord}>
+        <Button class="mt-4" variant="destructive" disabled={pending} onclick={unlink}>
           {#if pending}<Spinner data-icon="inline-start" />{/if}
           Unlink Discord Account
         </Button>
@@ -129,9 +136,7 @@
           <MessageCircleOffIcon />
         </Empty.Media>
         <Empty.Title>No Discord Account Linked</Empty.Title>
-        <Empty.Description>
-          You haven't linked a Discord account yet. Get started by linking your Discord account.
-        </Empty.Description>
+        <Empty.Description>Apps can see your Discord ID if you approve it.</Empty.Description>
       </Empty.Header>
       <Empty.Content>
         <div class="flex gap-2">

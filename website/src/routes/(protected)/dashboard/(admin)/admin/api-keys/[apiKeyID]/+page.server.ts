@@ -1,55 +1,37 @@
-import { error, fail, redirect } from "@sveltejs/kit";
+import { error, fail } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { superValidate } from "sveltekit-superforms";
 import { zod } from "sveltekit-superforms/adapters/zod4";
 import { db } from "#db";
+import { withPrimaryAccount } from "#db/with-primary-account";
+import { requireAdmin } from "#lib/server/require-admin";
 import { apikey } from "#lib/shared/db/schema";
 import type { Actions, PageServerLoad } from "./$types";
-import { deleteKeySchema, updateKeySchema } from "./schema";
+import { updateKeySchema } from "./schema";
 
-export const load = (async ({ params }) => {
-  const { apiKeyID } = params;
+const DEFAULT_LIMIT = { refillAmount: 300, refillInterval: 5 * 60 * 1000 };
+
+export const load = (async ({ params, locals }) => {
+  requireAdmin(locals);
   const apiKey = await db.query.apikey.findFirst({
-    where: (key, { eq }) => eq(key.id, apiKeyID),
+    where: eq(apikey.id, params.apiKeyID),
     columns: { start: false, key: false },
-    with: {
-      user: {
-        columns: {},
-        with: {
-          minecraftAccounts: {
-            where: (ma, { eq }) => eq(ma.primary, true),
-            limit: 1
-          }
-        }
-      }
-    }
+    with: { user: withPrimaryAccount }
   });
 
-  if (!apiKey) {
-    error(404, "API key not found");
-  }
+  if (!apiKey) error(404, "API key not found");
 
   const { user, ...rest } = apiKey;
 
-  const apiKeyWithMinecraftAccount = {
-    ...rest,
-    minecraftAccount: user.minecraftAccounts[0] ?? null
-  };
-
   return {
-    apiKey: apiKeyWithMinecraftAccount,
+    // The key has no foreign key to its owner, so the owner can be gone.
+    apiKey: { ...rest, minecraftAccount: user?.minecraftAccounts[0] ?? null },
     updateKeyForm: await superValidate(zod(updateKeySchema), {
       defaults: {
-        apiKeyID: apiKey.id,
-        enabled: apiKey.enabled,
-        rateLimitEnabled: apiKey.rateLimitEnabled,
-        rateLimitTimeWindow: apiKey.rateLimitTimeWindow,
-        rateLimitMax: apiKey.rateLimitMax
-      }
-    }),
-    deleteKeyForm: await superValidate(zod(deleteKeySchema), {
-      defaults: {
-        apiKeyID: apiKey.id
+        enabled: apiKey.enabled ?? true,
+        limited: apiKey.refillAmount !== null,
+        refillInterval: apiKey.refillInterval ?? DEFAULT_LIMIT.refillInterval,
+        refillAmount: apiKey.refillAmount ?? DEFAULT_LIMIT.refillAmount
       }
     })
   };
@@ -57,75 +39,25 @@ export const load = (async ({ params }) => {
 
 export const actions: Actions = {
   updateKey: async (event) => {
+    requireAdmin(event.locals);
     const form = await superValidate(event, zod(updateKeySchema));
-    try {
-      if (!form.valid) {
-        return fail(400, {
-          form
-        });
-      }
+    if (!form.valid) return fail(400, { form });
 
-      const data = await db
-        .update(apikey)
-        .set({
-          enabled: form.data.enabled ?? false,
-          rateLimitEnabled: form.data.rateLimitEnabled ?? false,
-          rateLimitTimeWindow: form.data.rateLimitTimeWindow ?? null,
-          rateLimitMax: form.data.rateLimitMax ?? null
-        })
-        .where(eq(apikey.id, form.data.apiKeyID))
-        .returning();
+    const { enabled, limited, refillAmount, refillInterval } = form.data;
+    const updated = await db
+      .update(apikey)
+      .set({
+        enabled,
+        rateLimitEnabled: false,
+        remaining: limited ? refillAmount : null,
+        refillAmount: limited ? refillAmount : null,
+        refillInterval: limited ? refillInterval : null,
+        updatedAt: new Date()
+      })
+      .where(eq(apikey.id, event.params.apiKeyID))
+      .returning({ id: apikey.id });
+    if (updated.length === 0) return fail(404, { form, error: "This API key no longer exists" });
 
-      if (!data) {
-        console.error("Update API key failed: Invalid data");
-        return fail(400, {
-          form,
-          error: "Invalid data"
-        });
-      }
-    } catch (err) {
-      console.error("Exception while trying to update API key:", err);
-      if (err instanceof Error) {
-        console.error("Error while trying to update API key:", err.message);
-        return fail(500, {
-          form,
-          error: err?.message ?? "Internal server error trying to update API key"
-        });
-      } else {
-        console.error("Unexpected error while trying to update API key:", err);
-        return fail(500, {
-          form,
-          error: "Internal server error trying to update API key"
-        });
-      }
-    }
-
-    return {
-      form
-    };
-  },
-  deleteKey: async (event) => {
-    const form = await superValidate(event, zod(deleteKeySchema));
-
-    try {
-      await db.delete(apikey).where(eq(apikey.id, form.data.apiKeyID));
-    } catch (err) {
-      console.error("Exception while trying to delete API key:", err);
-      if (err instanceof Error) {
-        console.error("Error while trying to delete API key:", err.message);
-        return fail(500, {
-          form,
-          error: err?.message ?? "Internal server error trying to delete API key"
-        });
-      } else {
-        console.error("Unexpected error while trying to delete API key:", err);
-        return fail(500, {
-          form,
-          error: "Internal server error trying to delete API key"
-        });
-      }
-    }
-
-    redirect(303, "/dashboard/admin/api-keys");
+    return { form };
   }
 };

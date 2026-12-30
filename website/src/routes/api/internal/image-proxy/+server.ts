@@ -1,92 +1,42 @@
+import { Readable } from "node:stream";
+import { auth } from "#lib/server/auth";
 import type { RequestHandler } from "./$types";
+import { fetchPublic } from "./fetch-public";
 
-// An internal endpoint used to proxy images for security/privacy reasons.
-export const GET: RequestHandler = async ({ request }) => {
-  const url = new URL(request.url);
-  const imageUrl = url.searchParams.get("url");
+const MAX_BYTES = 5 * 1024 * 1024;
 
-  // Security: Only allow requests from our own website
-  // We check that the Referer header matches our own origin.
-  const origin = url.origin;
-  const referer = request.headers.get("referer");
+async function* limitSize(body: Readable) {
+  let size = 0;
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw new Error("Image too large");
+    yield chunk;
+  }
+}
 
-  if (!referer || !referer.startsWith(origin)) {
-    return new Response("Forbidden: Access allowed only from safe origin", { status: 403 });
+// App logos load through here, so visitors' IP addresses stay hidden from the hosts that app developers choose.
+export const GET: RequestHandler = async ({ request, url }) => {
+  if (!(await auth.api.getSession({ headers: request.headers }))) {
+    return new Response("Sign in to load images", { status: 401 });
   }
 
-  if (!imageUrl) {
-    return new Response("Missing 'url' query parameter", { status: 400 });
+  const imageUrl = URL.parse(url.searchParams.get("url") ?? "");
+  if (!imageUrl) return new Response("Missing or invalid 'url' query parameter", { status: 400 });
+
+  const image = await fetchPublic(imageUrl, AbortSignal.timeout(5000)).catch(() => null);
+  // Only the first type is passed on: browsers would pick the last one of "image/png, text/html".
+  const contentType = image?.headers["content-type"]?.match(/^image\/[\w.+-]+/i)?.[0];
+  if (image?.statusCode !== 200 || !contentType || Number(image.headers["content-length"] ?? 0) > MAX_BYTES) {
+    image?.destroy();
+    return new Response("Could not load an image from this address", { status: 502 });
   }
 
-  try {
-    const targetUrl = new URL(imageUrl);
-
-    // Security: Prevent SSRF (Server-Side Request Forgery)
-    // Block attempts to access localhost or private networks
-    const hostname = targetUrl.hostname.toLowerCase();
-    if (
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "::1" ||
-      hostname.startsWith("192.168.") ||
-      hostname.startsWith("10.") ||
-      hostname.endsWith(".local")
-    ) {
-      return new Response("Forbidden: Invalid image host", { status: 403 });
+  return new Response(Readable.toWeb(Readable.from(limitSize(image))) as ReadableStream, {
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "private, max-age=86400",
+      // An SVG opened directly must not run scripts.
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox"
     }
-
-    // Only allow http/https
-    if (!["http:", "https:"].includes(targetUrl.protocol)) {
-      return new Response("Forbidden: Invalid protocol", { status: 403 });
-    }
-
-    // Security: Add timeout to prevent hanging connections
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-
-    try {
-      const response = await fetch(imageUrl, {
-        signal: controller.signal,
-        headers: {
-          // 4. Custom User-Agent
-          "User-Agent": "MC-ID-Proxy/1.0"
-        }
-      });
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        return new Response("Failed to fetch image", { status: 502 });
-      }
-
-      const contentType = response.headers.get("Content-Type") || "application/octet-stream";
-
-      // Security: Ensure the response is actually an image
-      if (!contentType.startsWith("image/")) {
-        return new Response("Invalid content type", { status: 400 });
-      }
-
-      // Security: Prevent DoS via large files (e.g. 5MB limit)
-      const contentLength = response.headers.get("Content-Length");
-      if (contentLength && parseInt(contentLength, 10) > 5 * 1024 * 1024) {
-        return new Response("Image too large", { status: 400 });
-      }
-
-      // Stream the response instead of buffering to memory
-      return new Response(response.body, {
-        headers: {
-          "Content-Type": contentType,
-          "Cache-Control": "public, max-age=86400", // Cache for 1 day
-          "X-Content-Type-Options": "nosniff", // Prevent browser from sniffing content type
-          // Security: CSP to prevent script execution
-          "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox"
-        }
-      });
-    } catch (error) {
-      clearTimeout(timeoutId);
-      throw error;
-    }
-  } catch (error) {
-    console.error("Image Proxy Error:", error);
-    return new Response("Error fetching image", { status: 500 });
-  }
+  });
 };

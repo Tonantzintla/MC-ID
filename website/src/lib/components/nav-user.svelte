@@ -1,18 +1,13 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import * as Avatar from "$components/ui/avatar";
-  import * as DropdownMenu from "$components/ui/dropdown-menu";
-  import * as Sidebar from "$components/ui/sidebar";
-  import { useSidebar } from "$components/ui/sidebar";
+  import MinecraftAvatar from "$components/minecraft-avatar.svelte";
+  import * as DropdownMenu from "$ui/dropdown-menu";
+  import * as Sidebar from "$ui/sidebar";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
-  import type { User } from "better-auth";
-  import type { PrimaryMcAccount } from "#lib/types/global";
 
-  const primaryMcAccount = $derived<PrimaryMcAccount | undefined>(page.data?.primaryMcAccount);
-  const user = $derived<User>(page.data?.user);
-  const sidebar = useSidebar();
+  const sidebar = Sidebar.useSidebar();
 </script>
 
 <Sidebar.Menu>
@@ -24,18 +19,10 @@
             size="lg"
             class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             {...props}>
-            <Avatar.Root class="size-8 rounded-none after:rounded-none after:border-0">
-              <Avatar.Image
-                src="https://nmsr.nickac.dev/face/{primaryMcAccount?.uuid}"
-                alt={primaryMcAccount?.username}
-                class="rounded-none" />
-              <Avatar.Fallback class="rounded-none">
-                {primaryMcAccount?.username.slice(0, 2).toUpperCase() || "TON"}
-              </Avatar.Fallback>
-            </Avatar.Root>
+            <MinecraftAvatar account={page.data.primaryMcAccount} class="size-8" />
             <div class="grid flex-1 text-left text-sm leading-tight">
-              <span class="truncate font-medium">{primaryMcAccount?.username}</span>
-              <span class="truncate text-xs">{user?.email}</span>
+              <span class="truncate font-medium">{page.data.primaryMcAccount?.username}</span>
+              <span class="truncate text-xs">{page.data.user?.email}</span>
             </div>
 
             <ChevronsUpDownIcon class="ml-auto size-4" />
@@ -47,23 +34,7 @@
         side={sidebar.isMobile ? "bottom" : "right"}
         align="end"
         sideOffset={4}>
-        <div class="text-muted-foreground">
-          <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-            <Avatar.Root class="size-8 rounded-none after:rounded-none after:border-0">
-              <Avatar.Image
-                src="https://nmsr.nickac.dev/face/{primaryMcAccount?.uuid}"
-                alt={primaryMcAccount?.username}
-                class="rounded-none" />
-              <Avatar.Fallback class="rounded-none">
-                {primaryMcAccount?.username.slice(0, 2).toUpperCase() || "TON"}
-              </Avatar.Fallback>
-            </Avatar.Root>
-            <div class="grid flex-1 text-left text-sm leading-tight">
-              <span class="truncate font-medium">{primaryMcAccount?.username}</span>
-              <span class="truncate text-xs">{user?.email}</span>
-            </div>
-          </div>
-        </div>
+        <DropdownMenu.Label><span class="block truncate">{page.data.user?.email}</span></DropdownMenu.Label>
         <DropdownMenu.Separator />
         <DropdownMenu.Item>
           {#snippet child({ props })}

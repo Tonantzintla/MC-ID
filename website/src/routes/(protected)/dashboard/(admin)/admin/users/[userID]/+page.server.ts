@@ -1,82 +1,54 @@
 import { error, fail } from "@sveltejs/kit";
+import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { superValidate } from "sveltekit-superforms";
 import { zod } from "sveltekit-superforms/adapters/zod4";
+import { db } from "#db";
 import { auth } from "#lib/server/auth";
+import { requireAdmin } from "#lib/server/require-admin";
+import { oauthAccessToken, oauthRefreshToken } from "#lib/shared/db/schema";
 import type { Actions, PageServerLoad } from "./$types";
-import { banFormSchema } from "./schema";
+import { banFormSchema, banSeconds } from "./schema";
 
 export const load = (async ({ request, params }) => {
-  const { userID } = params;
-  const users = await auth.api.listUsers({
-    headers: request.headers,
-    query: {
-      filterField: "id",
-      filterValue: userID
-    }
-  });
-
-  if (users.users.length === 0) {
-    error(404, "User not found");
-  }
-
-  if (users.users.length > 1) {
-    error(500, "Multiple users found with the same ID (this should be impossible)");
-  }
+  const userDetails = await auth.api
+    .getUser({ headers: request.headers, query: { id: params.userID } })
+    .catch((err) => {
+      if (err instanceof APIError && err.statusCode === 404) error(404, "User not found");
+      throw err;
+    });
 
   return {
-    userDetails: users.users[0],
+    userDetails,
     banForm: await superValidate(zod(banFormSchema))
   };
 }) satisfies PageServerLoad;
 
 export const actions: Actions = {
   banUser: async (event) => {
-    const { request } = event;
+    requireAdmin(event.locals);
+    const { userID } = event.params;
     const form = await superValidate(event, zod(banFormSchema));
+    if (!form.valid) return fail(400, { form });
+
     try {
-      if (!form.valid) {
-        return fail(400, {
-          form
-        });
-      }
-
-      const banExpiresIn = form.data.duration === 0 ? undefined : form.data.duration;
-
-      const data = await auth.api.banUser({
+      await auth.api.banUser({
+        headers: event.request.headers,
         body: {
-          userId: form.data.userID,
-          banReason: form.data.reason,
-          banExpiresIn
-        },
-        headers: request.headers
+          userId: userID,
+          banReason: form.data.reason || undefined,
+          banExpiresIn: banSeconds(form.data.expiresAt)
+        }
       });
-
-      if (!data) {
-        console.error("Ban failed: Invalid data");
-        return fail(400, {
-          form,
-          error: "Invalid data"
-        });
-      }
     } catch (err) {
-      console.error("Exception while trying to ban user:", err);
-      if (err instanceof Error) {
-        console.error("Error while trying to ban user:", err.message);
-        return fail(500, {
-          form,
-          error: err?.message ?? "Internal server error trying to ban user"
-        });
-      } else {
-        console.error("Unexpected error while trying to ban user:", err);
-        return fail(500, {
-          form,
-          error: "Internal server error trying to ban user"
-        });
-      }
+      if (err instanceof APIError && err.statusCode < 500) return fail(err.statusCode, { form, error: err.message });
+      throw err;
     }
 
-    return {
-      form
-    };
+    // Better Auth ends the sessions, but tokens with offline_access outlive them.
+    await db.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userID));
+    await db.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userID));
+
+    return { form };
   }
 };

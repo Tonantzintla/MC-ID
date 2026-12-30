@@ -9,10 +9,12 @@
 
 <Header />
 
-<HeroOne />
-<UserSection />
-<DeveloperSection />
-<ComparisonSection />
-<div class="fixed right-4 bottom-4 rounded-md">
+<main>
+  <HeroOne />
+  <UserSection />
+  <DeveloperSection />
+  <ComparisonSection />
+</main>
+<div class="fixed right-4 bottom-4">
   <ThemeSelector />
 </div>

@@ -1,149 +1,80 @@
-import { DateTooltip } from "$components/data-table";
+import { resolve } from "$app/paths";
+import DateTooltip from "$components/data-table/date-tooltip.svelte";
 import type { DataTableFeatures } from "$components/data-table/features";
 import MinecraftUser from "$components/data-table/minecraft-user.svelte";
+import RowActions from "$components/data-table/row-actions.svelte";
 import DataTableSortingButton from "$components/data-table/sorting-button.svelte";
-import { Checkbox } from "$ui/checkbox";
 import { renderComponent } from "@tanstack/svelte-table";
 import type { ColumnDef } from "@tanstack/svelte-table";
-import { formatDuration, intervalToDuration, toDate } from "date-fns";
+import { formatDuration, intervalToDuration } from "date-fns";
 import type { ApiKeyType } from "./+page.server";
-import DataTableActions from "./data-table-actions.svelte";
 
 export const columns: ColumnDef<DataTableFeatures, ApiKeyType>[] = [
   {
-    id: "select",
-    header: ({ table }) =>
-      renderComponent(Checkbox, {
-        checked: table.getIsAllPageRowsSelected(),
-        indeterminate: table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected(),
-        onCheckedChange: (value) => table.toggleAllPageRowsSelected(!!value),
-        "aria-label": "Select all"
-      }),
-    cell: ({ row }) =>
-      renderComponent(Checkbox, {
-        checked: row.getIsSelected(),
-        onCheckedChange: (value) => row.toggleSelected(!!value),
-        "aria-label": "Select row"
-      }),
-    enableSorting: false,
-    enableHiding: false
-  },
-  {
     id: "ID",
     accessorKey: "id",
-    header: "ID",
-    enableSorting: true
+    header: "ID"
   },
   {
     id: "Name",
     accessorKey: "name",
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Name",
-        column
-      });
-    },
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column }),
     enableHiding: false
   },
   {
     id: "Owner",
-    accessorKey: "minecraftAccount",
+    accessorFn: ({ minecraftAccount }) => minecraftAccount && `${minecraftAccount.username} ${minecraftAccount.uuid}`,
+    filterFn: "includesString",
     enableHiding: false,
-    filterFn: (row, columnId, filterValue) => {
-      const mcAccount = row.getValue<ApiKeyType["minecraftAccount"]>(columnId);
-      if (!mcAccount) return false;
-      const search = filterValue.toLowerCase();
-      return mcAccount.username.toLowerCase().includes(search) || mcAccount.uuid.toLowerCase().includes(search);
-    },
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Owner",
-        column
-      });
-    },
-    cell: ({ getValue }) => {
-      return renderComponent(MinecraftUser, { minecraftAccount: getValue() as ApiKeyType["minecraftAccount"] });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column }),
+    cell: ({ row }) => renderComponent(MinecraftUser, { minecraftAccount: row.original.minecraftAccount })
   },
   {
     id: "Request Count",
     accessorKey: "requestCount",
     enableColumnFilter: false,
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Request Count",
-        column,
-        datatype: "number"
-      });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column, datatype: "number" })
   },
   {
-    id: "Rate Limit Enabled",
-    accessorKey: "rateLimitEnabled",
-    header: "Rate Limit Enabled",
+    id: "Limited",
+    accessorFn: (row) => (row.refillAmount === null ? "No" : "Yes"),
     enableColumnFilter: false,
-    filterFn: "includesString",
-    cell: ({ getValue }) => (getValue() ? "Yes" : "No")
+    filterFn: "arrHas"
   },
   {
-    id: "Rate Limit Time Window",
-    accessorKey: "rateLimitTimeWindow",
+    id: "Time Window",
+    accessorKey: "refillInterval",
     enableColumnFilter: false,
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Rate Limit Time Window",
-        column,
-        datatype: "number"
-      });
-    },
-    cell: ({ getValue }) => {
-      const ms = getValue() as number;
-      return formatDuration(intervalToDuration({ start: 0, end: ms }));
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column, datatype: "number" }),
+    cell: ({ row }) => formatDuration(intervalToDuration({ start: 0, end: row.original.refillInterval ?? 0 }))
   },
   {
-    id: "Rate Limit Max",
-    accessorKey: "rateLimitMax",
+    id: "Requests per Window",
+    accessorKey: "refillAmount",
     enableColumnFilter: false,
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Rate Limit Max",
-        column,
-        datatype: "number"
-      });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column, datatype: "number" })
   },
   {
     id: "Created",
     accessorKey: "createdAt",
     enableColumnFilter: false,
-    header: ({ column }) => {
-      return renderComponent(DataTableSortingButton, {
-        title: "Created",
-        column,
-        datatype: "date"
-      });
-    },
-    cell: ({ getValue }) => {
-      const date = toDate(getValue() as string);
-      return renderComponent(DateTooltip, { date });
-    }
+    header: ({ column }) => renderComponent(DataTableSortingButton, { column, datatype: "date" }),
+    cell: ({ row }) => renderComponent(DateTooltip, { date: row.original.createdAt })
   },
   {
     id: "Enabled",
-    accessorKey: "enabled",
-    header: "Enabled",
+    accessorFn: (row) => (row.enabled ? "Yes" : "No"),
     enableColumnFilter: false,
-    filterFn: "includesString",
-    cell: ({ getValue }) => (getValue() ? "Yes" : "No")
+    filterFn: "arrHas"
   },
   {
     id: "actions",
-    enableSorting: false,
-    enableHiding: false,
-    cell: ({ row }) => {
-      // You can pass whatever you need from `row.original` to the component
-      return renderComponent(DataTableActions, { id: row.original.id });
-    }
+    cell: ({ row: { original } }) =>
+      renderComponent(RowActions, {
+        href: resolve("/(protected)/dashboard/(admin)/admin/api-keys/[apiKeyID]", { apiKeyID: original.id }),
+        noun: "API key",
+        id: original.id,
+        idLabel: "API key ID"
+      })
   }
 ];

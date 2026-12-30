@@ -16,11 +16,11 @@
   <div class="flex flex-col items-center px-6 pb-28 text-center md:pointer-events-none md:h-full md:justify-end">
     <h1 class="text-5xl font-black text-balance md:text-7xl">Sign in with Minecraft</h1>
     <p class="mt-4 max-w-xl text-lg text-balance">
-      Prove you own your Minecraft account by joining a server and typing a code. Sites that use MC-ID never see your
-      password or your Microsoft login.
+      Prove you own your Minecraft account by joining a server and typing a code. Sites that use
+      <span class="whitespace-nowrap">MC-ID</span> never see your password or your Microsoft login.
     </p>
     <div class="mt-8 flex flex-col items-center gap-2 sm:flex-row md:pointer-events-auto">
-      <Button href="/dashboard" size="lg">Create your account</Button>
+      <Button href="/login?tab=sign-up" size="lg">Create your account</Button>
       <Button href="#developers" size="lg" variant="outline">Add it to your app</Button>
     </div>
   </div>
@@ -30,7 +30,7 @@
     href="#users"
     aria-label="Scroll to the next section"
     class="scroll-cue absolute inset-x-0 bottom-3 mx-auto hidden size-11 items-center justify-center rounded-full border bg-background/60 text-foreground backdrop-blur-sm transition-colors hover:bg-accent active:scale-95 md:flex">
-    <ChevronDown class="size-5" aria-hidden="true" />
+    <ChevronDown class="size-5" />
   </a>
 </section>
 

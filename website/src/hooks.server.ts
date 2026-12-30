@@ -1,30 +1,29 @@
 import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
-import { sequence, type Handle, type ServerInit } from "@sveltejs/kit/hooks";
+import { sequence, type Handle, type HandleServerError, type ServerInit } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
+import { initLogger, toLoggerConfig, toMiddlewareOptions } from "evlog";
+import { createEvlogHooks } from "evlog/sveltekit";
+import { createInitialModeExpression } from "mode-watcher";
 import { runMigrations } from "#db/migrate";
-import { getOAuthQuery } from "#lib/oauth-query";
-import { UserRole } from "#lib/roles";
-import { auth } from "#lib/server/auth"; // path to your auth file
-import { cleanupDbCron } from "#lib/server/crons/cleanup-db";
+import { accessRedirect } from "#lib/server/access-redirect";
+import { auth } from "#lib/server/auth";
+import { startCleanup } from "#lib/server/crons/cleanup-db";
+import config from "../evlog.config";
+
+initLogger(toLoggerConfig(config));
+
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
 export const init: ServerInit = async () => {
-  if (!building) {
-    await runMigrations();
-    cleanupDbCron.execute();
-    cleanupDbCron.start();
-    console.info("[Cron] Database cleanup cron job executed and started");
-    process.on("sveltekit:shutdown", async (reason) => {
-      console.info(`[Shutdown] SvelteKit is shutting down: ${reason}`);
-      cleanupDbCron.stop();
-      cleanupDbCron.destroy();
-      console.info("[Shutdown] Cleanup cron job stopped and destroyed");
-      process.exit(0);
-    });
-  }
+  if (building) return;
+  await runMigrations();
+  void startCleanup();
+  // Open database connections would keep the process alive.
+  process.on("sveltekit:shutdown", () => process.exit(0));
 };
 
-const formContentTypes = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+const formContentTypes = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain", "text/ping"];
 
 // SvelteKit's CSRF check is off (`csrf.trustedOrigins: ["*"]`) because it also rejects form POSTs without an Origin
 // header, which is how OAuth clients call the token, revoke and introspect endpoints server-to-server. This is the same
@@ -40,22 +39,18 @@ const csrfHandler = (async ({ event, resolve }) => {
   return resolve(event);
 }) satisfies Handle;
 
-const protectedRouteGroupName = "(protected)";
-const protectedAdminRouteGroupName = "(admin)";
-const signInPath = "/login";
+const betterAuthHandler = (({ event, resolve }) =>
+  svelteKitHandler({ event, resolve, auth, building })) satisfies Handle;
 
-const betterAuthHandler = (async ({ event, resolve }) => {
-  return svelteKitHandler({
-    event,
-    resolve,
-    auth,
-    building
-  });
-}) satisfies Handle;
+const sessionHandler = (async ({ event, resolve }) => {
+  // The API authenticates with keys and never reads locals.
+  if (event.url.pathname.startsWith("/api/")) return resolve(event);
 
-const betterAuthSessionHandler = (async ({ event, resolve }) => {
   const session = await auth.api.getSession({
-    headers: event.request.headers
+    headers: event.request.headers,
+    // The cached session can be 5 minutes old, which is too long for a removed admin. A remote call names its own route,
+    // so it cannot be trusted to say it is an admin one.
+    query: { disableCookieCache: event.isRemoteRequest || event.route.id?.includes("(admin)") }
   });
 
   event.locals.session = session?.session;
@@ -65,68 +60,54 @@ const betterAuthSessionHandler = (async ({ event, resolve }) => {
   return resolve(event);
 }) satisfies Handle;
 
-const protectedHandler = (async ({ event, resolve }) => {
-  const { locals, route, url } = event;
-  if (!locals.user) {
-    if (route.id?.includes(protectedRouteGroupName) || event.isRemoteRequest) {
-      redirect(307, signInPath);
-    }
-  }
-  if (locals.user) {
-    const roles = (locals.user.role ? locals.user.role.split(",") : []) as UserRole[];
-    const isAdmin = roles.includes(UserRole.Admin);
-    if (route.id?.includes(protectedAdminRouteGroupName) && !isAdmin) {
-      console.info("Redirecting to dashboard as user lacks admin role.");
-      redirect(307, "/dashboard");
-    }
-  }
-  if (locals.user && locals.session) {
-    if (route.id === signInPath && !getOAuthQuery(url.searchParams)) {
-      redirect(307, "/dashboard");
-    }
-  }
-  if (!locals.primaryMcAccount && url.pathname !== "/logout") {
-    if (route.id?.includes(protectedRouteGroupName) && !url.pathname.startsWith("/dashboard/connections/minecraft")) {
-      console.info("Redirecting to Minecraft connections setup as no primary Minecraft account is linked.");
-      redirect(307, "/dashboard/connections/minecraft");
-    }
-  }
+const accessHandler = (({ event, resolve }) => {
+  const location = accessRedirect(event);
+  if (location) redirect(303, location);
   return resolve(event);
 }) satisfies Handle;
 
+const initialMode = createInitialModeExpression({ defaultMode: "dark" });
+
 const headersHandler = (async ({ event, resolve }) => {
-  const response = await resolve(event);
+  const response = await resolve(event, {
+    transformPageChunk: ({ html }) => html.replace("%mode%", () => initialMode)
+  });
 
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  if (event.url.pathname.startsWith("/api")) {
-    // Minimal security headers for API endpoints
-    response.headers.set("Referrer-Policy", "no-referrer");
-  } else {
-    // Security headers for web endpoints
+  if (!event.url.pathname.startsWith("/api/")) {
     response.headers.set("X-Frame-Options", "SAMEORIGIN");
-    response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
     response.headers.set(
       "Permissions-Policy",
-      "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(self), sync-xhr=(), usb=(), xr-spatial-tracking=(), geolocation=()"
+      "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(self), sync-xhr=(), usb=(), xr-spatial-tracking=(), geolocation=()"
     );
-
-    // Cross-Origin policies
-    response.headers.set("Cross-Origin-Embedder-Policy", "unsafe-none");
-    response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
-    response.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-
-    // Legacy XSS protection
-    response.headers.set("X-XSS-Protection", "1; mode=block");
   }
   return response;
 }) satisfies Handle;
 
+// evlog times everything after it. Headers come next, because better-auth and the CSRF check answer without calling the
+// handlers after them.
 export const handle = sequence(
+  // evlog types `platform` for Cloudflare and Netlify only.
+  evlogHooks.handle as Handle,
+  headersHandler,
   csrfHandler,
   betterAuthHandler,
-  betterAuthSessionHandler,
-  protectedHandler,
-  headersHandler
+  sessionHandler,
+  accessHandler
 ) satisfies Handle;
+
+export const handleError: HandleServerError = (input) => {
+  const { log } = input.event.locals;
+  // evlog records only thrown errors, not why a remote function refused its arguments.
+  if (input.kind === "validation") {
+    log.warn("Remote function validation failed", {
+      validation: { remote: input.remote?.name, issues: input.issues }
+    });
+  }
+  // An error from one of the hooks above is already on the event, and evlog warns when it is added again.
+  if (!log.getContext().error) return evlogHooks.handleError(input);
+};

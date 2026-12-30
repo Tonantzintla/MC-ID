@@ -1,14 +1,21 @@
 import { authBase } from "$api/middlewares/auth";
-import { betterAuthProviderMiddleware } from "$api/middlewares/better-auth";
-import { dbProviderMiddleware } from "$api/middlewares/db";
+import { ORPCError } from "@orpc/server";
 import type { RequestHeadersPluginContext } from "@orpc/server/plugins";
-import type { Auth } from "#lib/server/auth";
+import { useLogger } from "evlog/sveltekit";
 
-type ApiKeyData = NonNullable<Awaited<ReturnType<Auth["api"]["verifyApiKey"]>>["key"]>;
-
-export interface ORPCContext extends RequestHeadersPluginContext {
-  apiKeyData?: ApiKeyData;
-}
-
-// Extend from authBase to inherit UNAUTHORIZED and FORBIDDEN errors
-export const base = authBase.$context<ORPCContext>().use(dbProviderMiddleware).use(betterAuthProviderMiddleware);
+export const base = authBase
+  .errors({ INTERNAL_ERROR: { status: 500, message: "Internal Server Error" } })
+  .$context<RequestHeadersPluginContext>()
+  .use(async ({ path, next, errors }) => {
+    const log = useLogger();
+    log.set({ operation: path.join(".") });
+    try {
+      return await next();
+    } catch (cause) {
+      const error = cause instanceof ORPCError ? cause : errors.INTERNAL_ERROR({ cause });
+      // Never log the input: it can hold a verification code.
+      if (error.status >= 500) log.error(error);
+      else log.warn("API call refused", { code: error.code });
+      throw error;
+    }
+  });

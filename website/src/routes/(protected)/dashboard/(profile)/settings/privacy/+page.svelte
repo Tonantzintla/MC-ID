@@ -1,5 +1,7 @@
 <script lang="ts">
   import OauthAppAvatar from "$components/oauth-app-avatar.svelte";
+  import AppDetails from "$components/oauth/app-details.svelte";
+  import ScopeItem from "$components/oauth/scope-item.svelte";
   import * as AlertDialog from "$ui/alert-dialog";
   import { Button } from "$ui/button";
   import * as Card from "$ui/card";
@@ -13,40 +15,24 @@
   import { Separator } from "$ui/separator";
   import { Spinner } from "$ui/spinner";
   import { Textarea } from "$ui/textarea";
-  import type { OAuthConsent } from "@better-auth/oauth-provider";
-  import { tz } from "@date-fns/tz";
   import type { LucideIcon } from "@lucide/svelte";
-  import BookText from "@lucide/svelte/icons/book-text";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CircleX from "@lucide/svelte/icons/circle-x";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import FingerprintPattern from "@lucide/svelte/icons/fingerprint-pattern";
-  import Info from "@lucide/svelte/icons/info";
-  import Scale from "@lucide/svelte/icons/scale";
   import SearchAlert from "@lucide/svelte/icons/search-alert";
   import { format, formatDistanceToNowStrict } from "date-fns";
-  import type { Snippet } from "svelte";
   import { toast } from "svelte-sonner";
   import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
-  import { Scope, scopes } from "#lib/scopes";
-  import { reportReasonEnum } from "#lib/shared/db/schema/reports";
-  import type { MCIDOAuthClient } from "#lib/types/oauth";
-  import { safeExternalUrl } from "#lib/url";
-  import { cn } from "#lib/utils";
+  import { REPORT_REASONS } from "#lib/constants/report-status";
+  import { scopes } from "#lib/scopes";
+  import { toastAction } from "#lib/toast";
   import { deleteConsent, getConsentedApps } from "./consented-apps.remote";
   import { submitReport } from "./report.remote";
 
-  type SelectedAppForDeauth = {
-    app: MCIDOAuthClient;
-    consent: OAuthConsent<Scope[]>;
-  } | null;
-
-  type SelectedAppForReport = SelectedAppForDeauth;
-
-  const reportReasons = reportReasonEnum.enumValues;
-  type ReportReason = (typeof reportReasons)[number];
+  type ConsentedApp = Awaited<ReturnType<typeof getConsentedApps>>[number];
+  type DialogName = "details" | "report" | "deauthorize";
+  type ReportReason = (typeof REPORT_REASONS)[number];
 
   const reasonLabels: Record<ReportReason, string> = {
     malicious: "Malicious behavior",
@@ -57,200 +43,167 @@
     other: "Other"
   };
 
-  let selectedAppForInfo: MCIDOAuthClient | null = $state(null);
-  let selectedAppForDeauth: SelectedAppForDeauth | null = $state(null);
-  let selectedAppForReport: SelectedAppForReport | null = $state(null);
-  let deauthorizing = $state<boolean>(false);
-  let submittingReport = $state<boolean>(false);
-  let reportReason = $state<ReportReason | undefined>(undefined);
-  let reportDescription = $state<string>("");
+  // Kept after a dialog closes, so its content does not vanish during the closing animation.
+  let selected = $state.raw<ConsentedApp>();
+  let dialog = $state<DialogName>();
+  let pending = $state(false);
+  let reportReason = $state<ReportReason>();
+  let reportDescription = $state("");
 
-  function closeReport() {
-    selectedAppForReport = null;
+  function openDialog(name: DialogName, consent: ConsentedApp) {
+    selected = consent;
+    dialog = name;
     reportReason = undefined;
     reportDescription = "";
   }
 
-  async function deauthorize() {
-    if (!selectedAppForDeauth || deauthorizing) return;
-    deauthorizing = true;
-    const toastId = toast.loading("Deauthorizing application...");
-    try {
-      await deleteConsent(selectedAppForDeauth.consent.id);
-      selectedAppForDeauth = null;
-      toast.success("Application deauthorized successfully!", { id: toastId });
-    } catch {
-      toast.error("Failed to deauthorize application", { id: toastId });
-    } finally {
-      deauthorizing = false;
-    }
+  function closeDialog() {
+    if (!pending) dialog = undefined;
   }
 
-  async function report() {
-    if (!reportReason || !selectedAppForReport || submittingReport) return;
-    submittingReport = true;
-    const toastId = toast.loading("Submitting report...");
-    try {
-      await submitReport({
-        clientId: selectedAppForReport.app.client_id,
-        reason: reportReason,
-        description: reportDescription || undefined,
-        consentId: selectedAppForReport.consent.id
-      });
-      closeReport();
-      toast.success("Report submitted successfully. Thank you for helping keep MC-ID safe!", { id: toastId });
-    } catch {
-      toast.error("Failed to submit report", { id: toastId });
-    } finally {
-      submittingReport = false;
+  async function deauthorize(consentId: string) {
+    pending = true;
+    const removed = await toastAction(deleteConsent(consentId), {
+      loading: "Deauthorizing the app...",
+      success: "App deauthorized",
+      error: "Could not deauthorize the app. Please try again."
+    });
+    pending = false;
+    if (removed) closeDialog();
+  }
+
+  async function report(consentId: string, reason: ReportReason) {
+    pending = true;
+    const submission = submitReport({ consentId, reason, description: reportDescription });
+    const sent = await toastAction(submission, {
+      loading: "Sending your report...",
+      success: "Report sent",
+      error: "Could not send your report. Please try again."
+    });
+    pending = false;
+    if (!sent) return;
+    closeDialog();
+    if (!(await submission).revoked) {
+      toast.warning("This app may still have access to your account. Use Deauthorize to remove it.");
     }
   }
 </script>
 
-<!-- All links below are validated external HTTP(S) application URLs, not SvelteKit routes. -->
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
-
 <Card.Root class="w-full bg-background">
   <Card.Header>
-    <Card.Title>Authorized Applications</Card.Title>
-    <Card.Description>Manage third-party applications that have access to your account information.</Card.Description>
+    <Card.Title>Authorized apps</Card.Title>
+    <Card.Description>Manage third-party apps that have access to your account information.</Card.Description>
   </Card.Header>
 
   <Separator />
 
   <Card.Content>
-    <div class="relative mx-auto flex h-1/2 flex-col justify-center space-y-4 self-center px-4 md:px-0">
-      <div class="space-y-2">
-        <div class="space-y-2">
-          <svelte:boundary>
-            {@const authorizations = await getConsentedApps()}
-            {#if authorizations.length === 0}
-              {@render empty({
-                title: "No Consented Apps Yet",
-                description: "You haven't consented to any applications yet. Manage your authorized applications here.",
-                Icon: FingerprintPattern
-              })}
-            {:else}
-              {#each authorizations as authorization (authorization.consent.id)}
-                <Item.Root variant="outline" class="flex-col items-start">
-                  <div class="flex w-full flex-wrap items-center gap-4">
-                    <Item.Media>
-                      <OauthAppAvatar
-                        client_id={authorization.publicApp.client_id}
-                        logo_uri={authorization.publicApp.logo_uri}
-                        client_name={authorization.publicApp.client_name}
-                        class="pointer-events-none size-10 rounded-none" />
-                    </Item.Media>
-                    <Item.Content>
-                      <Item.Title>{authorization.publicApp.client_name}</Item.Title>
-                      <Item.Description>
-                        Authorized on {format(new Date(authorization.consent.createdAt), "Pp", {
-                          in: tz(Intl.DateTimeFormat().resolvedOptions().timeZone)
-                        })} ({formatDistanceToNowStrict(new Date(authorization.consent.createdAt), {
-                          addSuffix: true,
-                          in: tz(Intl.DateTimeFormat().resolvedOptions().timeZone)
-                        })})
-                      </Item.Description>
-                    </Item.Content>
-                    <Item.Actions>
-                      <DropdownMenu.Root>
-                        <DropdownMenu.Trigger>
-                          {#snippet child({ props })}
-                            <Button {...props} variant="outline" size="icon-sm" aria-label="More Options">
-                              <Ellipsis />
-                            </Button>
-                          {/snippet}
-                        </DropdownMenu.Trigger>
-                        <DropdownMenu.Content>
-                          <DropdownMenu.Group>
-                            <DropdownMenu.GroupHeading>{authorization.publicApp.client_name}</DropdownMenu.GroupHeading>
-                            <DropdownMenu.Separator />
-                            <DropdownMenu.Item onclick={() => (selectedAppForInfo = authorization.publicApp)}>
-                              View Details
-                            </DropdownMenu.Item>
-                            <DropdownMenu.Separator />
-                            <DropdownMenu.Item
-                              onclick={() => {
-                                selectedAppForReport = {
-                                  app: authorization.publicApp,
-                                  consent: authorization.consent as OAuthConsent<Scope[]>
-                                };
-                              }}
-                              class="text-destructive data-highlighted:text-destructive">
-                              Report
-                            </DropdownMenu.Item>
-                            <DropdownMenu.Item
-                              onclick={() =>
-                                (selectedAppForDeauth = {
-                                  app: authorization.publicApp,
-                                  consent: authorization.consent as OAuthConsent<Scope[]>
-                                })}
-                              class="text-destructive data-highlighted:text-destructive">
-                              Deauthorize
-                            </DropdownMenu.Item>
-                          </DropdownMenu.Group>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Root>
-                    </Item.Actions>
-                  </div>
+    <div class="flex flex-col gap-2 px-4 md:px-0">
+      <svelte:boundary>
+        {@const consents = await getConsentedApps()}
+        {#each consents as consent (consent.id)}
+          {@const granted = scopes.filter(({ value }) => consent.scopes.includes(value)).length}
+          <Item.Root variant="outline" class="flex-col items-start">
+            <div class="flex w-full flex-wrap items-center gap-4">
+              <Item.Media>
+                <OauthAppAvatar
+                  client_id={consent.app.clientId}
+                  logo_uri={consent.app.icon}
+                  client_name={consent.app.name}
+                  class="pointer-events-none size-10" />
+              </Item.Media>
+              <Item.Content>
+                <Item.Title>{consent.app.name}</Item.Title>
+                <Item.Description>
+                  Authorized on {format(consent.createdAt, "Pp")} ({formatDistanceToNowStrict(consent.createdAt, {
+                    addSuffix: true
+                  })})
+                </Item.Description>
+              </Item.Content>
+              <Item.Actions>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    {#snippet child({ props })}
+                      <Button {...props} variant="outline" size="icon-sm" aria-label="Options for {consent.app.name}">
+                        <Ellipsis />
+                      </Button>
+                    {/snippet}
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content>
+                    <DropdownMenu.Group>
+                      <DropdownMenu.GroupHeading>{consent.app.name}</DropdownMenu.GroupHeading>
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item onclick={() => openDialog("details", consent)}>View details</DropdownMenu.Item>
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item
+                        onclick={() => openDialog("report", consent)}
+                        class="text-destructive data-highlighted:text-destructive">
+                        Report
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        onclick={() => openDialog("deauthorize", consent)}
+                        class="text-destructive data-highlighted:text-destructive">
+                        Deauthorize
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Group>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </Item.Actions>
+            </div>
 
-                  <Collapsible.Root class="group/permissions w-full">
-                    <Collapsible.Trigger>
-                      {#snippet child({ props })}
-                        <button {...props} class="w-full rounded-xl border p-4">
-                          <div class="flex w-full items-center justify-between">
-                            Permissions
-                            <ChevronRight
-                              class="inline-block size-5 text-muted-foreground transition-transform duration-150 ease-out group-data-[state=open]/permissions:rotate-90" />
-                          </div>
-                          <Collapsible.Content forceMount>
-                            {#snippet child({ props, open })}
-                              {#if open}
-                                <div
-                                  {...props}
-                                  transition:slide={{ duration: 150, easing: cubicOut, axis: "y" }}
-                                  class="mt-2">
-                                  {#each scopes as scope (scope.value)}
-                                    {@render scopeItem({
-                                      canAccess: authorization.consent.scopes.includes(scope.value),
-                                      description: scope.consentDescription
-                                    })}
-                                  {/each}
-                                </div>
-                              {:else}
-                                <div class="mt-2 text-left text-sm text-muted-foreground">
-                                  {authorization.consent.scopes.filter((scope) => scopes.find((s) => s.value === scope))
-                                    .length} permission{authorization.consent.scopes.filter((scope) =>
-                                    scopes.find((s) => s.value === scope)
-                                  ).length !== 1
-                                    ? "s"
-                                    : ""} granted
-                                </div>
-                              {/if}
-                            {/snippet}
-                          </Collapsible.Content>
-                        </button>
-                      {/snippet}
-                    </Collapsible.Trigger>
-                  </Collapsible.Root>
-                </Item.Root>
-              {/each}
-            {/if}
+            <Collapsible.Root class="group/permissions w-full">
+              <div class="rounded-xl border">
+                <Collapsible.Trigger>
+                  {#snippet child({ props })}
+                    <button {...props} class="flex w-full items-center justify-between rounded-xl p-4 text-left">
+                      <span>
+                        Permissions
+                        <span class="mt-2 block text-muted-foreground">
+                          {granted} permission{granted === 1 ? "" : "s"} granted
+                        </span>
+                      </span>
+                      <ChevronRight
+                        class="size-5 text-muted-foreground transition-transform duration-150 ease-out group-data-[state=open]/permissions:rotate-90" />
+                    </button>
+                  {/snippet}
+                </Collapsible.Trigger>
+                <Collapsible.Content forceMount>
+                  {#snippet child({ props, open })}
+                    {#if open}
+                      <div
+                        {...props}
+                        transition:slide={{ duration: 150, easing: cubicOut, axis: "y" }}
+                        class="px-0.5 pb-2">
+                        {#each scopes as { value, consentDescription } (value)}
+                          <ScopeItem granted={consent.scopes.includes(value)} description={consentDescription} />
+                        {/each}
+                      </div>
+                    {/if}
+                  {/snippet}
+                </Collapsible.Content>
+              </div>
+            </Collapsible.Root>
+          </Item.Root>
+        {:else}
+          {@render empty({
+            title: "No authorized apps yet",
+            description: "Apps you sign in to with MC-ID will show up here.",
+            Icon: FingerprintPattern
+          })}
+        {/each}
 
-            {#snippet pending()}
-              <Spinner class="mx-auto" />
-            {/snippet}
+        {#snippet pending()}
+          <Spinner class="mx-auto" />
+        {/snippet}
 
-            {#snippet failed()}
-              {@render empty({
-                title: "Failed to load Authorized Applications",
-                description: "There was an error loading your authorized applications. Please try again later.",
-                Icon: SearchAlert
-              })}
-            {/snippet}
-          </svelte:boundary>
-        </div>
-      </div>
+        {#snippet failed()}
+          {@render empty({
+            title: "Could not load your authorized apps",
+            description: "Reload the page to try again.",
+            Icon: SearchAlert
+          })}
+        {/snippet}
+      </svelte:boundary>
     </div>
   </Card.Content>
 </Card.Root>
@@ -267,166 +220,51 @@
   </Empty.Root>
 {/snippet}
 
-{#snippet scopeItem({ canAccess, description }: { canAccess: boolean; description: string })}
-  <Item.Root variant="default" size="sm" class={cn("px-0 py-1", { "opacity-50": !canAccess })}>
-    <Item.Media>
-      {#if canAccess}
-        <CircleCheck class="size-5 text-primary" />
-      {:else}
-        <CircleX class="size-5" />
-      {/if}
-    </Item.Media>
-    <Item.Content>
-      <Item.Title>{description}</Item.Title>
-    </Item.Content>
-  </Item.Root>
-{/snippet}
-
-{#snippet additionalItem(IconComponent: LucideIcon, children: Snippet)}
-  <Item.Root variant="default" size="sm" class="py-2 opacity-50">
-    <Item.Media>
-      <IconComponent class="size-5" />
-    </Item.Media>
-    <Item.Content>
-      <Item.Title>{@render children()}</Item.Title>
-    </Item.Content>
-  </Item.Root>
-{/snippet}
-
-<Dialog.Root
-  open={selectedAppForInfo !== null}
-  onOpenChange={(open) => {
-    if (!open) selectedAppForInfo = null;
-  }}>
-  <Dialog.Content>
-    {#if selectedAppForInfo}
+{#if selected}
+  {@const { id, app } = selected}
+  <Dialog.Root bind:open={() => dialog === "details", closeDialog}>
+    <Dialog.Content>
       <Dialog.Header>
-        <Dialog.Title>Details for {selectedAppForInfo.client_name}</Dialog.Title>
-        <Dialog.Description>Application details and developer policies.</Dialog.Description>
+        <Dialog.Title>Details for {app.name}</Dialog.Title>
+        <Dialog.Description>App details and developer policies.</Dialog.Description>
         <div class="flex flex-col gap-4">
           <OauthAppAvatar
-            client_id={selectedAppForInfo.client_id}
-            logo_uri={selectedAppForInfo.logo_uri}
-            client_name={selectedAppForInfo.client_name}
-            class="pointer-events-none mx-auto size-16 rounded-none sm:size-24" />
-
-          {#if selectedAppForInfo.description || safeExternalUrl(selectedAppForInfo.client_uri)}
-            <div class="rounded-lg border">
-              <Item.Group>
-                {#if selectedAppForInfo.description}
-                  {#snippet description()}<p>{selectedAppForInfo?.description}</p>{/snippet}
-                  {@render additionalItem(BookText, description)}
-                {/if}
-                {#if safeExternalUrl(selectedAppForInfo.client_uri)}
-                  {#snippet information()}
-                    <p>
-                      For more information about this app, please visit:
-                      <a
-                        href={safeExternalUrl(selectedAppForInfo?.client_uri)}
-                        class="underline"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                        {selectedAppForInfo?.client_uri}
-                      </a>
-                    </p>
-                  {/snippet}
-                  {@render additionalItem(Info, information)}
-                {/if}
-              </Item.Group>
-            </div>
-          {/if}
-
-          {#if selectedAppForInfo}
-            {#snippet policies()}
-              <p>
-                The developer of {selectedAppForInfo?.client_name}{selectedAppForInfo?.client_name?.endsWith("s")
-                  ? "'"
-                  : "'s"}
-                {#if safeExternalUrl(selectedAppForInfo?.policy_uri)}
-                  <a
-                    href={safeExternalUrl(selectedAppForInfo?.policy_uri)}
-                    class="underline"
-                    target="_blank"
-                    rel="noopener noreferrer">
-                    privacy policy
-                  </a>
-                {:else}privacy policy{/if}
-                and
-                {#if safeExternalUrl(selectedAppForInfo?.tos_uri)}
-                  <a
-                    href={safeExternalUrl(selectedAppForInfo?.tos_uri)}
-                    class="underline"
-                    target="_blank"
-                    rel="noopener noreferrer">
-                    terms of service
-                  </a>
-                {:else}terms of service{/if}
-                apply to this application.
-              </p>
-            {/snippet}
-            <div class="rounded-lg border">
-              <Item.Group>
-                {@render additionalItem(Scale, policies)}
-              </Item.Group>
-            </div>
-          {/if}
+            client_id={app.clientId}
+            logo_uri={app.icon}
+            client_name={app.name}
+            class="pointer-events-none mx-auto size-16 sm:size-24" />
+          <AppDetails {app} />
         </div>
       </Dialog.Header>
-    {:else}
-      {@render empty({
-        title: "No Application Selected",
-        description: "Please select an application to view its details.",
-        Icon: SearchAlert
-      })}
-    {/if}
-  </Dialog.Content>
-</Dialog.Root>
+    </Dialog.Content>
+  </Dialog.Root>
 
-<AlertDialog.Root
-  open={selectedAppForDeauth !== null}
-  onOpenChange={(open) => {
-    if (!open && !deauthorizing) selectedAppForDeauth = null;
-  }}>
-  <AlertDialog.Content>
-    {#if selectedAppForDeauth}
+  <AlertDialog.Root bind:open={() => dialog === "deauthorize", closeDialog}>
+    <AlertDialog.Content>
       <AlertDialog.Header>
-        <AlertDialog.Title>Deauthorize Application</AlertDialog.Title>
+        <AlertDialog.Title>Deauthorize {app.name}</AlertDialog.Title>
         <AlertDialog.Description>
-          This action will remove the link between your MC-ID account and {selectedAppForDeauth.app.client_name}
+          The app loses access to your MC-ID account. You can authorize it again later.
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
-        <AlertDialog.Cancel disabled={deauthorizing}>Cancel</AlertDialog.Cancel>
-        <Button variant="destructive" onclick={deauthorize} disabled={deauthorizing}>
-          {#if deauthorizing}<Spinner data-icon="inline-start" />{/if}
+        <AlertDialog.Cancel disabled={pending}>Cancel</AlertDialog.Cancel>
+        <Button variant="destructive" onclick={() => deauthorize(id)} disabled={pending}>
+          {#if pending}<Spinner data-icon="inline-start" />{/if}
           Deauthorize
         </Button>
       </AlertDialog.Footer>
-    {:else}
-      {@render empty({
-        title: "No Application Selected",
-        description: "Please select an application to deauthorize.",
-        Icon: SearchAlert
-      })}
-    {/if}
-  </AlertDialog.Content>
-</AlertDialog.Root>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 
-<Dialog.Root
-  open={selectedAppForReport !== null}
-  onOpenChange={(open) => {
-    if (!open && !submittingReport) closeReport();
-  }}>
-  <Dialog.Content>
-    {#if selectedAppForReport}
+  <Dialog.Root bind:open={() => dialog === "report", closeDialog}>
+    <Dialog.Content>
       <Dialog.Header>
-        <Dialog.Title class="flex items-center">
-          Report {selectedAppForReport.app.client_name}
-        </Dialog.Title>
+        <Dialog.Title>Report {app.name}</Dialog.Title>
         <Dialog.Description>
-          Help us keep MC-ID safe by reporting applications that violate our policies.
+          Report an app that misuses your data or pretends to be someone else. This also removes its access to your
+          account.
         </Dialog.Description>
-        <Dialog.Description>Reporting an application will also revoke its access to your account.</Dialog.Description>
       </Dialog.Header>
 
       <div class="space-y-4 py-4">
@@ -438,7 +276,7 @@
             </Select.Trigger>
             <Select.Content>
               <Select.Group>
-                {#each reportReasons as reason (reason)}
+                {#each REPORT_REASONS as reason (reason)}
                   <Select.Item value={reason}>{reasonLabels[reason]}</Select.Item>
                 {/each}
               </Select.Group>
@@ -451,27 +289,22 @@
           <Textarea
             id="report-description"
             bind:value={reportDescription}
+            maxlength={1000}
             placeholder="Provide any additional context that might help us investigate this report..."
             rows={4} />
         </div>
       </div>
 
       <Dialog.Footer>
-        <Button variant="outline" disabled={submittingReport} onclick={closeReport}>Cancel</Button>
-        <Button variant="destructive" disabled={!reportReason || submittingReport} onclick={report}>
-          {#if submittingReport}
-            <Spinner />
-          {:else}
-            Submit Report
-          {/if}
+        <Button variant="outline" disabled={pending} onclick={closeDialog}>Cancel</Button>
+        <Button
+          variant="destructive"
+          disabled={!reportReason || pending}
+          onclick={() => reportReason && report(id, reportReason)}>
+          {#if pending}<Spinner data-icon="inline-start" />{/if}
+          Submit report
         </Button>
       </Dialog.Footer>
-    {:else}
-      {@render empty({
-        title: "No Application Selected",
-        description: "Please select an application to report.",
-        Icon: SearchAlert
-      })}
-    {/if}
-  </Dialog.Content>
-</Dialog.Root>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}

@@ -1,63 +1,25 @@
 import { router } from "$api/router";
-import { ApiErrorSchema, MinecraftUsernameSchema, MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
-import { dev } from "$app/env";
-import { SmartCoercionPlugin } from "@orpc/json-schema";
-import type { OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
+import { MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
-import { onError } from "@orpc/server";
 import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import type { RequestHandler } from "@sveltejs/kit";
 import { auth } from "#lib/server/auth";
 
-const servers = [
-  {
-    url: "https://mc-id.com/api",
-    description: "Production server",
-    variables: {
-      version: {
-        default: "v1",
-        enum: ["v1"],
-        description: "API version"
-      }
-    }
-  }
-] satisfies OpenAPIGeneratorGenerateOptions["servers"];
-
-if (dev) {
-  servers.unshift({
-    url: "http://localhost:{port}/api",
-    description: "Development server",
-    variables: {
-      // @ts-expect-error port variable does exist
-      port: {
-        default: "5173"
-      },
-      version: {
-        default: "v1",
-        enum: ["v1"],
-        description: "API version"
-      }
-    }
-  });
-}
-
 const handler = new OpenAPIHandler(router, {
-  interceptors: [
-    onError((error) => {
-      console.error(error);
-    })
-  ],
   plugins: [
     new RequestHeadersPlugin(),
-    new SmartCoercionPlugin({
-      schemaConverters: [new ZodToJsonSchemaConverter()]
-    }),
     new OpenAPIReferencePlugin({
       docsPath: "/",
       specPath: "/openapi.json",
-      docsTitle: "API Documentation",
+      docsTitle: "Documentation | MC-ID API",
+      docsHead: `
+        <meta name="description" content="Documentation for the MC-ID API" />
+        <meta property="og:title" content="Documentation | MC-ID API" />
+        <meta property="og:image" content="${auth.options.baseURL}/assets/images/MC-ID.png" />
+      `,
+      docsScriptUrl: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0",
       schemaConverters: [new ZodToJsonSchemaConverter()],
       specGenerateOptions: {
         info: {
@@ -66,7 +28,7 @@ const handler = new OpenAPIHandler(router, {
 The backend API for https://mc-id.com/ that provides authentication for Minecraft accounts.
 
 ## Overview
-MC-ID allows developers to authenticate Minecraft players in their applications through a simple verification code system. Players enter a 6-digit code in-game, and your application can verify their identity through our API.
+MC-ID allows developers to authenticate Minecraft players in their applications through a simple verification code system. The player sees a 6-digit code in Minecraft and types it into your app, and your app verifies it through our API.
 
 <details>
   <summary>Authentication Flow</summary>
@@ -93,14 +55,13 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
 
 <details>
   <summary>Rate Limiting</summary>
-  <p>API keys can be rate limited. When a key exceeds its limit, the API returns 429 with code <code>TOO_MANY_REQUESTS</code> and <code>data.tryAgainIn</code>, the milliseconds until the key can be used again.</p>
+  <p>API keys can be rate limited. When a key exceeds its limit, the API returns 429 with code <code>TOO_MANY_REQUESTS</code>. <code>data.tryAgainIn</code>, when present, is the number of milliseconds until the key can be used again.</p>
 </details>
 `,
           version: "1",
           contact: {
             name: "Tonantzintla",
-            url: "https://github.com/Tonantzintla",
-            email: ""
+            url: "https://github.com/Tonantzintla"
           }
         },
         tags: [
@@ -113,7 +74,6 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
             description: "Minecraft plugin integration endpoints for in-game code display"
           }
         ],
-        servers,
         externalDocs: {
           description: "MC-ID Documentation",
           url: "https://docs.mc-id.com"
@@ -125,12 +85,6 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
           },
           VerificationCode: {
             schema: VerificationCodeSchema
-          },
-          MinecraftUsername: {
-            schema: MinecraftUsernameSchema
-          },
-          ApiError: {
-            schema: ApiErrorSchema
           }
         },
         components: {
@@ -147,37 +101,17 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
       docsConfig: {
         sources: [
           { url: "/api/openapi.json", title: "MC-ID API", slug: "mc-id-api", default: true },
-          // Better Auth schema generation endpoint
           { content: await auth.api.generateOpenAPISchema(), title: "Better-Auth API", slug: "better-auth-api" }
         ],
-        pageTitle: "API Documentation",
         theme: "deepSpace",
         expandAllModelSections: true,
         defaultOpenAllTags: true,
         showOperationId: true,
-        metaData: {
-          title: "Documentation | MC-ID API",
-          description: "Documentation for the MC-ID API",
-          ogDescription: "Documentation for the MC-ID API",
-          ogTitle: "Documentation | MC-ID API",
-          ogImage: "/assets/images/MC-ID.png",
-          twitterCard: "summary_large_image"
-        },
         favicon: "/favicon.svg",
         persistAuth: true,
         defaultHttpClient: {
           targetKey: "js",
           clientKey: "fetch"
-        },
-        authentication: {
-          securitySchemes: {
-            "API Key": {
-              type: "apiKey",
-              in: "header",
-              name: "X-API-Key",
-              description: "Your application API key. Obtain one from https://mc-id.com/dashboard/developer/keys."
-            }
-          }
         }
       }
     })
@@ -185,20 +119,10 @@ MC-ID allows developers to authenticate Minecraft players in their applications 
 });
 
 const handle: RequestHandler = async ({ request }) => {
-  const context = request.headers.get("Authorization")
-    ? { user: { id: "test", name: "John Doe", email: "john@doe.com" } }
-    : {};
-
-  const { response } = await handler.handle(request, {
-    prefix: "/api",
-    context
-  });
+  const { response } = await handler.handle(request, { prefix: "/api" });
 
   return response ?? new Response("Not Found", { status: 404 });
 };
 
 export const GET = handle;
 export const POST = handle;
-export const PUT = handle;
-export const PATCH = handle;
-export const DELETE = handle;

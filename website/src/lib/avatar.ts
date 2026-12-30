@@ -1,11 +1,6 @@
-import { Avatar, Style } from "@dicebear/core";
+import { Avatar, Style } from "@dicebear/core/lite";
 import botttsNeutralDefinition from "@dicebear/styles/bottts-neutral.json" with { type: "json" };
 
 const botttsNeutralStyle = new Style(botttsNeutralDefinition);
 
-export function createBotttsNeutralAvatar(seed: string | undefined, size = 128) {
-  return new Avatar(botttsNeutralStyle, {
-    seed: seed ?? "default-avatar",
-    size
-  });
-}
+export const createBotttsNeutralAvatar = (seed: string) => new Avatar(botttsNeutralStyle, { seed, size: 128 });

@@ -1,9 +1,13 @@
 <script lang="ts">
+  import DataTable, { yesNoOptions } from "$components/data-table/table.svelte";
   import type { PageProps } from "./$types";
   import { columns } from "./columns";
-  import DataTable from "./data-table.svelte";
 
   const { data }: PageProps = $props();
 </script>
 
-<DataTable data={data.apiKeys} {columns} />
+<DataTable
+  data={data.apiKeys}
+  {columns}
+  columnVisibility={{ ID: false, Enabled: false }}
+  facets={{ Limited: yesNoOptions, Enabled: yesNoOptions }} />

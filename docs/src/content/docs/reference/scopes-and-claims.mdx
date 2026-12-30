@@ -38,7 +38,7 @@ Token endpoint authentication methods:
 | :-------------------- | :----------------------------------------------------------------------------------------------- |
 | `client_secret_basic` | Default for new apps. Client ID and client secret in an HTTP Basic header.                       |
 | `client_secret_post`  | Client ID and client secret in the form body.                                                    |
-| `private_key_jwt`     | Signed JWT assertion. Register a public JWKS or JWKS URL on the app.                             |
+| `private_key_jwt`     | Signed JWT assertion. Paste your public JWKS into the app form.                                  |
 | `none`                | Public clients, such as single-page and native apps. No secret; PKCE protects the code exchange. |
 
 The method you use must match the one registered on the app, or the token endpoint returns `invalid_client`.
@@ -48,10 +48,10 @@ The method you use must match the one registered on the app, or the token endpoi
 | Scope            | Default | Grants                                                                                                     |
 | :--------------- | :------ | :--------------------------------------------------------------------------------------------------------- |
 | `openid`         | Yes     | Required for OIDC. Issues an ID token and allows UserInfo requests.                                        |
-| `profile`        | Yes     | MC-ID display name, picture and linked Minecraft accounts.                                                 |
+| `profile`        | Yes     | Name, picture and linked Minecraft accounts.                                                               |
 | `email`          | No      | Email address and whether it is verified.                                                                  |
 | `connections`    | No      | Linked external sign-in accounts, such as Discord. Minecraft accounts come from `profile`, not this scope. |
-| `offline_access` | No      | A refresh token. The app must also have the refresh token grant enabled.                                   |
+| `offline_access` | No      | A refresh token.                                                                                           |
 
 New apps have `openid` and `profile` enabled. Enable other scopes on the app's page in the dashboard. Requesting a scope the app does not have fails with `invalid_scope`.
 
@@ -84,7 +84,7 @@ Scope claims are returned only by the [UserInfo endpoint](#endpoints):
 | `email`       | `email`, `email_verified`                                  |
 | `connections` | `connections`                                              |
 
-- `name` is the user's MC-ID display name, not a Minecraft username.
+- `name` is normally the username of the primary Minecraft account and is empty until one is linked. Users can change it through the API, so identify players by `accounts[].uuid`.
 - `picture` is only present if the user has set one. `given_name` and `family_name` are split from `name` and only present when it contains a space.
 - `accounts` is an array of linked Minecraft accounts, each `{ "uuid", "username", "primary" }`. `uuid` has no dashes and `username` is the Minecraft name. The array is empty (`[]`) when the user has not linked a Minecraft account, so handle that case.
 - `connections` is an array of `{ "providerId", "accountId" }`, for example `{ "providerId": "discord", "accountId": "123456789012345678" }`. It is `[]` when nothing is linked.

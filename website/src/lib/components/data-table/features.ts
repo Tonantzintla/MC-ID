@@ -7,10 +7,10 @@ import {
   createFilteredRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
+  filterFn_arrHas,
   filterFn_arrIncludesAll,
   filterFn_includesString,
   rowPaginationFeature,
-  rowSelectionFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   sortFn_datetime,
@@ -25,13 +25,16 @@ export const features = tableFeatures({
   columnVisibilityFeature,
   rowSortingFeature,
   rowPaginationFeature,
-  rowSelectionFeature,
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
-  filterFns: { includesString: filterFn_includesString, arrIncludesAll: filterFn_arrIncludesAll },
+  filterFns: {
+    includesString: filterFn_includesString,
+    arrHas: filterFn_arrHas,
+    arrIncludesAll: filterFn_arrIncludesAll
+  },
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text, datetime: sortFn_datetime }
 });
 
