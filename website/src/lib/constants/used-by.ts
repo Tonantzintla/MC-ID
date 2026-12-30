@@ -1,17 +1,11 @@
-export type Service = {
-  name: string;
-  src: string;
-  link: string;
-};
-
-export const servicesUsingMCID: Service[] = [
+export const servicesUsingMCID = [
   {
-    src: "/assets/images/used-by/skycrypt.svg",
+    src: "/assets/images/used-by/skycrypt.webp",
     name: "SkyCrypt",
     link: "https://sky.shiiyu.moe"
   },
   {
-    src: "/assets/images/used-by/MinionAH.png",
+    src: "/assets/images/used-by/MinionAH.webp",
     name: "MinionAH",
     link: "https://minionah.com"
   },
@@ -25,7 +19,7 @@ export const servicesUsingMCID: Service[] = [
     name: "Collectors Hub",
     link: "https://discord.gg/collectorshub"
   }
-] as const;
+];
 
 /** Host plus path without a trailing slash, e.g. `discord.gg/collectorshub`. */
 export const displayUrl = (link: string) => {

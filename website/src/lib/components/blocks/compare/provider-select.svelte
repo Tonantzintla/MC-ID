@@ -21,7 +21,7 @@
           aria-label="{current.name}, switch service"
           class="-mx-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30 data-[state=open]:bg-muted">
           {current.name}
-          <ChevronsUpDown aria-hidden="true" class="size-3.5 flex-none text-muted-foreground" />
+          <ChevronsUpDown class="size-3.5 flex-none text-muted-foreground" />
         </button>
       {/snippet}
     </DropdownMenu.Trigger>
@@ -39,6 +39,6 @@
     rel="noopener"
     aria-label="Open {current.name} in a new tab"
     class="rounded-sm text-muted-foreground hover:text-foreground">
-    <ArrowUpRight aria-hidden="true" class="size-3.5" />
+    <ArrowUpRight class="size-3.5" />
   </a>
 </span>

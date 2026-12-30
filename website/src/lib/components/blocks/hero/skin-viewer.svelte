@@ -16,38 +16,76 @@
 
 <script lang="ts">
   import { IsInViewport } from "runed";
-  import * as skinview3d from "skinview3d";
-  import { untrack } from "svelte";
+  import type { SkinViewer } from "skinview3d";
+  import { onMount } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { cn } from "#lib/utils";
 
-  const { skin, zoom = 0.7, class: className }: { skin: string; zoom?: number; class?: string } = $props();
+  const {
+    skin,
+    nameTag,
+    zoom = 0.7,
+    class: className
+  }: {
+    /** A player UUID or a skin hash. */
+    skin: string;
+    nameTag?: string;
+    zoom?: number;
+    class?: string;
+  } = $props();
 
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
 
-  let container = $state<HTMLDivElement>(null!);
-  let canvas = $state<HTMLCanvasElement>(null!);
-  let viewer = $state<skinview3d.SkinViewer>();
+  let container = $state<HTMLDivElement>();
+  let canvas = $state<HTMLCanvasElement>();
+  let skinview3d = $state.raw<typeof import("skinview3d")>();
+  let viewer = $state.raw<SkinViewer>();
+  let failed = $state(false);
+
+  // Derived, so a page refresh that brings the same strings does not rebuild the viewer.
+  const skinUrl = $derived(`https://nmsr.nickac.dev/skin/${skin}`);
+  const name = $derived(nameTag);
 
   const inViewport = new IsInViewport(() => container, { rootMargin: "200px" });
 
+  function fail(error: unknown) {
+    console.error("Could not start the skin viewer:", error);
+    failed = true;
+  }
+
+  onMount(() => {
+    // three.js is large, so it loads after the page.
+    import("skinview3d").then((module) => (skinview3d = module), fail);
+  });
+
   $effect(() => {
-    const { width, height } = container.getBoundingClientRect();
-    const v = new skinview3d.SkinViewer({
-      canvas,
-      width,
-      height,
-      skin: `https://nmsr.nickac.dev/skin/${untrack(() => skin)}`,
-      animation: new skinview3d.IdleAnimation(),
-      zoom,
-      background: "#050505",
-      panorama: "/assets/images/panorama.png"
-    });
+    if (!skinview3d || !container || !canvas) return;
+
+    let v: SkinViewer;
+    try {
+      v = new skinview3d.SkinViewer({
+        canvas,
+        width: container.clientWidth,
+        height: container.clientHeight,
+        skin: skinUrl,
+        nameTag: name ? new skinview3d.NameTagObject(name, { font: "3rem Minecraft" }) : undefined,
+        animation: new skinview3d.IdleAnimation(),
+        zoom,
+        background: "#050505",
+        panorama: "/assets/images/panorama.webp"
+      });
+    } catch (error) {
+      // Thrown when the browser has no WebGL.
+      fail(error);
+      return;
+    }
     v.controls.enableZoom = false;
     v.controls.enableDamping = true;
     // Lock vertical rotation so the player can only be spun around.
-    v.controls.maxPolarAngle = -Math.PI / 2;
     v.controls.minPolarAngle = Math.PI / 2;
+    v.controls.maxPolarAngle = Math.PI / 2;
+    // OrbitControls blocks all touch scrolling on the canvas.
+    canvas.style.touchAction = "pan-y";
     viewer = v;
 
     const resize = new ResizeObserver(([entry]) => v.setSize(entry.contentRect.width, entry.contentRect.height));
@@ -65,15 +103,12 @@
     // Stop rendering while scrolled away to save GPU.
     viewer.renderPaused = !inViewport.current;
   });
-
-  $effect(() => {
-    void viewer?.loadSkin(`https://nmsr.nickac.dev/skin/${skin}`);
-  });
 </script>
 
 <div bind:this={container} class={cn("relative overflow-hidden", className)}>
-  {#if !viewer}
-    <div class="absolute inset-0"></div>
+  {#if failed}
+    <img src="https://nmsr.nickac.dev/fullbody/{skin}" alt="" class="absolute inset-0 size-full object-contain py-6" />
+  {:else}
+    <canvas bind:this={canvas} class="absolute inset-0 size-full cursor-grab active:cursor-grabbing"></canvas>
   {/if}
-  <canvas bind:this={canvas} class="absolute inset-0 size-full cursor-grab active:cursor-grabbing"></canvas>
 </div>

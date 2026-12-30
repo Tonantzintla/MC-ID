@@ -13,7 +13,7 @@
     <h1 class="mt-4 text-4xl font-bold tracking-tight text-balance lg:text-5xl">
       How <span class="whitespace-nowrap">MC-ID</span> compares
     </h1>
-    <p class="mt-4 max-w-2xl text-lg text-pretty text-muted-foreground">
+    <p class="mt-4 max-w-2xl text-lg text-muted-foreground">
       These are all the services we could find that check whether someone owns a Minecraft Java account. We went through
       their docs, source code and live endpoints in December 2026. If something here is out of date,
       <a
@@ -38,11 +38,11 @@
               target="_blank"
               rel="noopener"
               class="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
-              {provider.name}<ArrowUpRight aria-hidden="true" class="size-5 text-muted-foreground" />
+              {provider.name}<ArrowUpRight class="size-5 text-muted-foreground" />
             </a>
           </h2>
-          <p class="mt-2 text-pretty text-muted-foreground">{provider.summary}</p>
-          <ul class="mt-4 list-disc space-y-2 pl-5 text-pretty marker:text-muted-foreground">
+          <p class="mt-2 text-muted-foreground">{provider.summary}</p>
+          <ul class="mt-4 list-disc space-y-2 pl-5 marker:text-muted-foreground">
             {#each provider.points as point (point.text)}
               <li>
                 {point.text}
@@ -65,7 +65,7 @@
     <div class="mt-16 grid gap-12 lg:grid-cols-2">
       <section aria-labelledby="shortcomings">
         <h2 id="shortcomings" class="text-2xl font-semibold tracking-tight">Where MC-ID falls short</h2>
-        <ul class="mt-4 list-disc space-y-2 pl-5 text-pretty marker:text-muted-foreground">
+        <ul class="mt-4 list-disc space-y-2 pl-5 marker:text-muted-foreground">
           {#each shortcomings as item (item)}
             <li>{item}</li>
           {/each}
@@ -81,9 +81,9 @@
                 target="_blank"
                 rel="noopener"
                 class="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
-                {project.name}<ArrowUpRight aria-hidden="true" class="size-3.5 text-muted-foreground" />
+                {project.name}<ArrowUpRight class="size-3.5 text-muted-foreground" />
               </a>
-              <p class="text-pretty text-muted-foreground">{project.note}</p>
+              <p class="text-muted-foreground">{project.note}</p>
             </li>
           {/each}
         </ul>

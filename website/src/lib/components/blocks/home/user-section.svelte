@@ -10,17 +10,17 @@
   import { scopes } from "#lib/scopes";
 
   const signIn = {
-    title: "Universal Sign-In",
+    title: "Link Minecraft once",
     icon: Globe,
     description: "Use your MC-ID to log in to any supported application, without having to open Minecraft."
   };
   const privacy = {
-    title: "Privacy First",
+    title: "See what an app gets before you approve it",
     icon: Fingerprint,
-    description: "You control your data. Apps only see what you explicitly allow them to see."
+    description: "Apps only see what you explicitly allow them to see."
   };
   const secure = {
-    title: "Secure by Design",
+    title: "Apps never get your Microsoft login",
     icon: ShieldCheck,
     description:
       "Sites that use MC-ID never get your Microsoft login or your Minecraft session, so signing in with MC-ID can't get your account ratted."
@@ -41,7 +41,7 @@
 </script>
 
 {#snippet text(feature: typeof signIn, big = false)}
-  <feature.icon class="size-6 text-primary" aria-hidden="true" />
+  <feature.icon class="size-6 text-primary" />
   <h3 class="mt-3 font-semibold {big ? 'text-2xl' : 'text-xl'}">{feature.title}</h3>
   <p class="mt-2 leading-relaxed text-muted-foreground">{feature.description}</p>
 {/snippet}
@@ -49,18 +49,16 @@
 <section id="users" class="py-12 md:py-24">
   <div class="mx-auto max-w-6xl px-6">
     <div class="mb-8 text-center md:mb-12">
-      <p class="mb-3 text-sm font-medium text-muted-foreground">For Users</p>
-      <h2 class="mb-3 text-3xl font-bold tracking-tight md:text-4xl lg:text-5xl">One Identity, Everywhere</h2>
-      <p class="mx-auto max-w-2xl text-muted-foreground md:text-lg">
-        Set up MC-ID once and forget about it. Log in across apps without opening Minecraft to verify yourself.
-      </p>
+      <h2 class="text-3xl font-bold tracking-tight text-balance md:text-4xl lg:text-5xl">
+        One account for every site that uses MC-ID
+      </h2>
     </div>
 
-    <!-- The illustrations are decorative copies of real screens, so they are hidden and inert. -->
+    <!-- The two illustrations are decorative copies of real screens, so they are inert. -->
     <div class="grid gap-3 md:grid-cols-2 md:gap-4">
       <div class="grid items-center gap-6 rounded-xl border bg-card p-6 md:col-span-2 md:grid-cols-2 md:gap-12 md:p-8">
         <div>{@render text(signIn, true)}</div>
-        <div aria-hidden="true" inert class="rounded-lg border bg-background p-4">
+        <div inert class="rounded-lg border bg-background p-4">
           <div class="h-2 w-24 rounded-full bg-muted"></div>
           <div class="mt-2 h-2 w-40 max-w-full rounded-full bg-muted"></div>
           <div
@@ -72,7 +70,7 @@
 
       <div class="flex flex-col justify-between gap-5 rounded-xl border bg-card p-6 md:p-8">
         <div>{@render text(privacy)}</div>
-        <div aria-hidden="true" inert class="rounded-lg border bg-background p-4">
+        <div inert class="rounded-lg border bg-background p-4">
           <p class="text-sm">
             <span class="font-medium">An app</span>
             <span class="text-muted-foreground">wants to connect to your MC-ID account.</span>
@@ -98,7 +96,7 @@
 
       <div class="flex flex-col justify-between gap-5 rounded-xl border bg-card p-6 md:p-8">
         <div>{@render text(secure)}</div>
-        <ul aria-hidden="true" inert class="divide-y rounded-lg border bg-background text-sm">
+        <ul class="divide-y rounded-lg border bg-background text-sm">
           {#each safeguards as { icon: Icon, label } (label)}
             <li class="flex items-center gap-3 p-3">
               <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
