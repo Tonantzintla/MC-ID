@@ -12,117 +12,43 @@
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import UserIcon from "@lucide/svelte/icons/user";
 
-  type SingleNavItem = {
-    name: string;
-    url: string;
-    icon: LucideIcon;
-    subItems?: undefined;
-    target?: "_blank" | "_self" | "_parent" | "_top";
-  };
+  type NavLink = { title: string; url: string; icon: LucideIcon; target?: "_blank"; subItems?: undefined };
 
-  type SubNavItem = Omit<SingleNavItem, "name" | "subItems"> & { title: string };
-
-  type NestedNavItem = Pick<SingleNavItem, "name" | "icon"> & {
-    subItems: SubNavItem[];
-  };
-
-  export type NavItem =
-    | SingleNavItem
-    // Item with subItems (no url)
-    | NestedNavItem;
-
-  const BASE_DASHBOARD_URL = "/dashboard";
-  const BASE_DEVELOPER_URL = BASE_DASHBOARD_URL + "/developer";
-  const BASE_SETTINGS_URL = BASE_DASHBOARD_URL + "/settings";
-  const BASE_CONNECTIONS_URL = BASE_DASHBOARD_URL + "/connections";
+  export type NavItem = NavLink | { title: string; icon: LucideIcon; subItems: NavLink[] };
 
   const data = {
     navMain: [
+      { title: "Home", url: "/dashboard", icon: HouseIcon },
       {
-        name: "Home",
-        url: BASE_DASHBOARD_URL,
-        icon: HouseIcon
-      },
-      {
-        name: "Settings",
+        title: "Settings",
         icon: Settings2Icon,
         subItems: [
-          {
-            title: "Profile",
-            url: BASE_SETTINGS_URL + "/profile",
-            icon: UserIcon
-          },
-          {
-            title: "Security",
-            url: BASE_SETTINGS_URL + "/security",
-            icon: FingerprintPattern
-          },
-          {
-            title: "Privacy",
-            url: BASE_SETTINGS_URL + "/privacy",
-            icon: Eye
-          }
+          { title: "Profile", url: "/dashboard/settings/profile", icon: UserIcon },
+          { title: "Security", url: "/dashboard/settings/security", icon: FingerprintPattern },
+          { title: "Privacy", url: "/dashboard/settings/privacy", icon: Eye }
         ]
       },
       {
-        name: "Connections",
+        title: "Connections",
         icon: Link,
         subItems: [
-          {
-            title: "Minecraft",
-            url: BASE_CONNECTIONS_URL + "/minecraft",
-            icon: Pickaxe
-          },
-          {
-            title: "Discord",
-            url: BASE_CONNECTIONS_URL + "/discord",
-            icon: MessageCircleMore
-          }
+          { title: "Minecraft", url: "/dashboard/connections/minecraft", icon: Pickaxe },
+          { title: "Discord", url: "/dashboard/connections/discord", icon: MessageCircleMore }
         ]
       }
     ],
     navDeveloper: [
-      {
-        name: "Apps",
-        url: BASE_DEVELOPER_URL + "/apps",
-        icon: CodeXmlIcon
-      },
-      {
-        name: "Keys",
-        url: BASE_DEVELOPER_URL + "/keys",
-        icon: Key
-      },
-      {
-        name: "Documentation",
-        url: "https://docs.mc-id.com",
-        icon: ExternalLink,
-        target: "_blank"
-      },
-      {
-        name: "API Reference",
-        url: "https://mc-id.com/api",
-        icon: ExternalLink,
-        target: "_blank"
-      }
+      { title: "Apps", url: "/dashboard/developer/apps", icon: CodeXmlIcon },
+      { title: "Keys", url: "/dashboard/developer/keys", icon: Key },
+      { title: "Documentation", url: "https://docs.mc-id.com", icon: ExternalLink, target: "_blank" },
+      { title: "API Reference", url: "/api", icon: ExternalLink, target: "_blank" }
     ],
     navAdmin: [
-      {
-        name: "User Management",
-        url: BASE_DASHBOARD_URL + "/admin/users",
-        icon: UserIcon
-      },
-      {
-        name: "API Key Management",
-        url: BASE_DASHBOARD_URL + "/admin/api-keys",
-        icon: Key
-      },
-      {
-        name: "OAuth Apps Management",
-        url: BASE_DASHBOARD_URL + "/admin/oauth-apps",
-        icon: CodeXmlIcon
-      }
+      { title: "User Management", url: "/dashboard/admin/users", icon: UserIcon },
+      { title: "API Key Management", url: "/dashboard/admin/api-keys", icon: Key },
+      { title: "OAuth Apps Management", url: "/dashboard/admin/oauth-apps", icon: CodeXmlIcon }
     ]
-  } as const satisfies Record<string, NavItem[]>;
+  } satisfies Record<string, NavItem[]>;
 </script>
 
 <script lang="ts">
@@ -130,38 +56,41 @@
   import ThemeSelector from "$components/theme-selector.svelte";
   import { Button } from "$ui/button";
   import * as Sidebar from "$ui/sidebar";
-  import { useSidebar } from "$ui/sidebar/context.svelte";
-  import type { ComponentProps } from "svelte";
-  import { getSidebarsState } from "#lib/context";
+  import { PersistedState } from "runed";
+  import logo from "#lib/assets/MC-ID-White.svg";
+  import { isAdmin } from "#lib/roles";
   import NavUser from "./nav-user.svelte";
   import Nav from "./nav.svelte";
 
-  const sidebar = useSidebar();
-  const sidebarsState = getSidebarsState();
-
-  let { collapsible = "offcanvas", ...restProps }: ComponentProps<typeof Sidebar.Root> = $props();
+  const sidebarsState = new PersistedState("mcidSidebarsState", {
+    userSidebar: true,
+    devSidebar: false,
+    adminSidebar: true
+  });
 </script>
 
-<Sidebar.Root {collapsible} {...restProps}>
+<Sidebar.Root>
   <Sidebar.Header>
     <Button href="/dashboard" class="flex items-center justify-start" variant="ghost">
       <span class="flex items-center gap-2">
-        <enhanced:img src="#lib/assets/MC-ID-White.svg" class="pointer-events-none h-6 w-auto select-none" alt="MC-ID"
-        ></enhanced:img>
-        {#if sidebar.open}
-          <span class="text-lg">MC-ID</span>
-        {/if}
+        <img
+          src={logo}
+          width="1024"
+          height="1024"
+          alt=""
+          class="pointer-events-none h-6 w-auto invert select-none dark:invert-0" />
+        <span class="text-lg">MC-ID</span>
       </span>
     </Button>
   </Sidebar.Header>
   <Sidebar.Content>
     <Nav title="Dashboard" items={data.navMain} bind:open={sidebarsState.current.userSidebar} />
     <Nav title="Developer" items={data.navDeveloper} bind:open={sidebarsState.current.devSidebar} />
-    {#if page.data?.user?.role?.split(",")?.includes("admin")}
+    {#if isAdmin(page.data.user)}
       <Nav title="Admin" items={data.navAdmin} bind:open={sidebarsState.current.adminSidebar} />
     {/if}
   </Sidebar.Content>
-  <Sidebar.Footer class="flex flex-row gap-2">
+  <Sidebar.Footer class="flex-row">
     <NavUser />
     <ThemeSelector />
   </Sidebar.Footer>

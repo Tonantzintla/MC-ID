@@ -1,23 +1,19 @@
 <script lang="ts">
+  import { Button } from "$ui/button";
+  import * as DropdownMenu from "$ui/dropdown-menu";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import SunIcon from "@lucide/svelte/icons/sun";
-  import { mode, resetMode, setMode } from "mode-watcher";
-  import { Button } from "#lib/components/ui/button";
-  import * as DropdownMenu from "#lib/components/ui/dropdown-menu";
+  import { resetMode, setMode } from "mode-watcher";
 </script>
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
       <Button {...props} variant="outline" size="icon" aria-label="Change theme">
-        {#if mode.current === "light"}
-          <SunIcon />
-        {:else if mode.current === "dark"}
-          <MoonIcon />
-        {:else}
-          <MonitorIcon />
-        {/if}
+        <!-- CSS picks the icon: the server does not know the theme, so a script would first paint the wrong one. -->
+        <SunIcon class="dark:hidden" />
+        <MoonIcon class="hidden dark:block" />
       </Button>
     {/snippet}
   </DropdownMenu.Trigger>

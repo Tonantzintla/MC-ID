@@ -3,19 +3,14 @@
   import { page, updated } from "$app/state";
   import * as Tooltip from "$ui/tooltip";
   import { ModeWatcher, mode } from "mode-watcher";
-  import { setContext } from "svelte";
   import SvelteSeo from "svelte-seo";
-  import { Toaster, type ToasterProps } from "svelte-sonner";
-  import favicon from "#lib/assets/favicon.svg";
-  import { initLastSynced, initSidebarsState } from "#lib/context";
-  import { IsHover } from "#lib/hooks/is-hover.svelte.js";
+  import { Toaster } from "svelte-sonner";
+  import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
   import "./layout.css";
 
   const { children } = $props();
 
-  const position = $state<ToasterProps["position"]>("top-center");
-  let closeButton = $state<ToasterProps["closeButton"]>(true);
-  let isHover = $state(new IsHover());
+  const isMobile = new IsMobile();
 
   const site = "https://mc-id.com";
   const image = `${site}/assets/images/MC-ID.png`;
@@ -36,8 +31,34 @@
         "How MC-ID compares to Mc-Auth.com, Microsoft login, MinecraftAuth.me, MCAuth and MinecraftID for verifying Minecraft Java accounts."
     }
   };
+
+  const privateTitles: Record<string, string> = {
+    "/login/forgot-password": "Forgot password",
+    "/login/reset-password": "Reset password",
+    "/(protected)/dashboard/(profile)": "Dashboard",
+    "/(protected)/dashboard/(profile)/connections": "Connections",
+    "/(protected)/dashboard/(profile)/connections/discord": "Discord connection",
+    "/(protected)/dashboard/(profile)/connections/minecraft": "Minecraft accounts",
+    "/(protected)/dashboard/(profile)/settings/privacy": "Privacy settings",
+    "/(protected)/dashboard/(profile)/settings/profile": "Profile settings",
+    "/(protected)/dashboard/(profile)/settings/security": "Security settings",
+    "/(protected)/dashboard/developer": "Developer Dashboard",
+    "/(protected)/dashboard/developer/apps": "Your apps",
+    "/(protected)/dashboard/developer/apps/[id]": "Edit app",
+    "/(protected)/dashboard/developer/keys": "Your API keys",
+    "/(protected)/dashboard/oauth/authorize": "Authorize app",
+    "/(protected)/dashboard/(admin)/admin/api-keys": "All API keys",
+    "/(protected)/dashboard/(admin)/admin/api-keys/[apiKeyID]": "API key details",
+    "/(protected)/dashboard/(admin)/admin/oauth-apps": "All OAuth apps",
+    "/(protected)/dashboard/(admin)/admin/oauth-apps/[oauthAppID]": "OAuth app details",
+    "/(protected)/dashboard/(admin)/admin/users": "All users",
+    "/(protected)/dashboard/(admin)/admin/users/[userID]": "User details"
+  };
+
+  // Not page.error: SvelteKit also sets that when only a <svelte:boundary> inside a working page failed.
   const meta = $derived(publicPages[page.url.pathname]);
-  const title = $derived(meta?.title ?? "MC-ID");
+  const privateTitle = $derived(page.route.id === null ? "Page not found" : privateTitles[page.route.id]);
+  const title = $derived(meta?.title ?? (privateTitle ? `${privateTitle} | MC-ID` : "MC-ID"));
   const description = $derived(meta?.description ?? defaultDescription);
   const url = $derived(site + (page.url.pathname === "/" ? "" : page.url.pathname));
 
@@ -53,27 +74,15 @@
     sameAs: ["https://github.com/Tonantzintla/MC-ID", "https://docs.mc-id.com"]
   } as const;
 
-  setContext("isHover", isHover);
-  initSidebarsState();
-  initLastSynced();
-
   // A new version was deployed: load the next page fresh instead of mixing old client code with the new server.
   beforeNavigate(({ willUnload, to }) => {
     if (updated.current && !willUnload && to?.url) location.href = to.url.href;
   });
 </script>
 
-<svelte:window
-  onresize={() => {
-    if (window.innerWidth < 768) {
-      closeButton = false;
-    } else {
-      closeButton = true;
-    }
-  }} />
-
 <svelte:head>
-  <link rel="icon" href={favicon} />
+  <!-- SvelteSeo only writes og:image:url, which some link previews do not read. -->
+  <meta property="og:image" content={image} />
 </svelte:head>
 
 <SvelteSeo
@@ -93,9 +102,9 @@
   twitter={{ title, description, image, imageAlt: "MC-ID logo", card: "summary", creator: "@DarthGigi" }}
   jsonLd={page.url.pathname === "/" ? jsonLd : undefined} />
 
-<ModeWatcher defaultMode="dark" />
+<ModeWatcher defaultMode="dark" disableHeadScriptInjection />
 
-<Toaster theme={mode.current} {closeButton} {position} />
+<Toaster theme={mode.current} closeButton={!isMobile.current} position="top-center" />
 
 <Tooltip.Provider delayDuration={0}>
   {@render children?.()}

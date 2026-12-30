@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { ButtonProps } from "$ui/extras/button";
+  import { Button, type ButtonProps } from "$ui/button";
   import type { WithChildren, WithoutChildren } from "bits-ui";
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
@@ -18,7 +18,6 @@
 </script>
 
 <script lang="ts">
-  import Button from "$components/button.svelte";
   import { UseClipboard } from "$hooks/extras/use-clipboard.svelte";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
