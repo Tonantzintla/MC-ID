@@ -2,84 +2,53 @@
   import * as Password from "$ui/extras/password";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$ui/spinner";
   import { untrack } from "svelte";
-  import { toast } from "svelte-sonner";
-  import { slide } from "svelte/transition";
-  import { superForm, type Infer, type SuperValidated } from "sveltekit-superforms";
+  import { superForm } from "sveltekit-superforms";
   import { zodClient } from "sveltekit-superforms/adapters/zod4";
-  import { accountDeletionSchema, type AccountDeletionSchema } from "./schema";
+  import { toastEnhance } from "#lib/toast";
+  import type { PageData } from "./$types";
+  import { accountDeletionSchema } from "./schema";
 
-  const { data }: { data: { accountDeletionForm: SuperValidated<Infer<AccountDeletionSchema>> } } = $props();
-
-  let toastLoading = $state<number | string>();
+  const { data }: { data: PageData } = $props();
 
   const form = untrack(() =>
     superForm(data.accountDeletionForm, {
       validators: zodClient(accountDeletionSchema),
       dataType: "json",
-      timeoutMs: 2000,
       validationMethod: "onblur"
     })
   );
 
-  const { form: formData, enhance, tainted, isTainted, submitting, timeout, errors } = form;
-
-  $effect(() => {
-    if ($timeout && toastLoading !== undefined) {
-      toast.loading("It's taking longer than expected to delete your account...", {
-        id: toastLoading
-      });
-    }
-  });
+  const { form: formData, enhance, tainted, isTainted, submitting } = form;
 </script>
 
 <form
   method="POST"
   action="?/deleteAccount"
-  use:enhance={{
-    onSubmit: async () => {
-      toastLoading = toast.loading("Deleting your account...");
-    },
-    onResult: async () => {
-      setTimeout(() => toast.dismiss(toastLoading), 300);
-    },
-    onUpdate: async ({ result }) => {
-      if (result.type === "success") {
-        toast.success("Account deleted successfully! You will be logged out.");
-      } else {
-        toast.error(result.data.error ?? "Failed to delete account.");
-      }
-    },
-    onError: async () => {
-      toast.error("Something went wrong while trying to delete your account.");
-    }
-  }}
-  class="relative mx-auto flex h-1/2 flex-col justify-center space-y-4 self-center px-4 md:px-0">
+  use:enhance={toastEnhance({
+    loading: "Deleting your account...",
+    success: "Account deleted",
+    error: "Could not delete your account. Try again later."
+  })}
+  class="flex flex-col gap-4 px-4 md:px-0">
   <Form.Field {form} name="current-password">
     <Form.Control>
       {#snippet children({ props })}
-        <Form.Label for={props.name}>Current Password</Form.Label>
-        <Form.Description>
-          If you want to delete your account, you need to enter your current password first.
-        </Form.Description>
+        <Form.Label>Current Password</Form.Label>
         <Password.Root>
           <Password.Input {...props} bind:value={$formData["current-password"]} autocomplete="current-password">
             <Password.ToggleVisibility />
           </Password.Input>
         </Password.Root>
-        <div class="text-sm font-medium text-destructive">
-          {#if $errors["current-password"]?.length}
-            <div>{$errors["current-password"][0]}</div>
-          {/if}
-        </div>
+        <Form.FieldErrors variant="single" />
       {/snippet}
     </Form.Control>
   </Form.Field>
   <Form.Field {form} name="confirm">
     <Form.Control>
       {#snippet children({ props })}
-        <Form.Label for={props.name}>Confirmation</Form.Label>
+        <Form.Label>Confirmation</Form.Label>
         <Form.Description>
           Please type <span class="font-bold">DELETE</span> in the input below to confirm that you want to delete your account.
         </Form.Description>
@@ -88,18 +57,8 @@
       {/snippet}
     </Form.Control>
   </Form.Field>
-  {#if isTainted($tainted)}
-    <p class="text-center text-destructive" transition:slide>
-      Deleting your account is permanent and cannot be undone.
-    </p>
-  {/if}
-  <Form.Button
-    disabled={!isTainted($tainted) || $submitting}
-    variant={!isTainted($tainted) ? "secondary" : "destructive"}>
-    {#if !$submitting}
-      Delete Account
-    {:else}
-      <LoaderCircle class="h-4 w-4 animate-spin" />
-    {/if}
+  <Form.Button variant="destructive" disabled={!isTainted($tainted) || $submitting}>
+    {#if $submitting}<Spinner data-icon="inline-start" />{/if}
+    Delete Account
   </Form.Button>
 </form>

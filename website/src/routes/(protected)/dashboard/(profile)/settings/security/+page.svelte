@@ -10,8 +10,7 @@
 
 <Card.Root class="w-full bg-background">
   <Card.Header>
-    <Card.Title>Settings</Card.Title>
-    <Card.Description>You can change your settings here</Card.Description>
+    <Card.Title>Security</Card.Title>
   </Card.Header>
 
   <Separator />

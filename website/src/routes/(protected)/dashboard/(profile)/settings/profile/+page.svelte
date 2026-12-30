@@ -11,7 +11,6 @@
 <Card.Root class="w-full bg-background">
   <Card.Header>
     <Card.Title>Profile</Card.Title>
-    <Card.Description>You can edit your profile here</Card.Description>
   </Card.Header>
 
   <Separator />
@@ -25,7 +24,8 @@
   <Card.Header>
     <Card.Title>Danger Zone</Card.Title>
     <Card.Description>
-      This is the last chance to turn back. Once you delete your account, there is no going back. Please be certain.
+      This permanently deletes your account, your linked accounts, your OAuth apps and your API keys. Sites and servers
+      that use them stop working with MC-ID. You cannot undo this.
     </Card.Description>
   </Card.Header>
 

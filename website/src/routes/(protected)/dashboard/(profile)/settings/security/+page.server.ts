@@ -2,7 +2,7 @@ import type { Actions } from "@sveltejs/kit";
 import { fail } from "@sveltejs/kit";
 import { superValidate } from "sveltekit-superforms";
 import { zod } from "sveltekit-superforms/adapters/zod4";
-import { auth } from "#lib/server/auth";
+import { authRequest } from "#lib/server/auth-request";
 import type { PageServerLoad } from "./$types";
 import { passwordUpdateSchema } from "./schema";
 
@@ -13,35 +13,22 @@ export const load = (async () => {
 }) satisfies PageServerLoad;
 
 export const actions: Actions = {
-  updatePassword: async ({ request }) => {
-    const form = await superValidate(request, zod(passwordUpdateSchema));
-    if (!form.valid) {
-      return { form };
-    }
+  updatePassword: async (event) => {
+    const form = await superValidate(event, zod(passwordUpdateSchema));
+    if (!form.valid) return fail(400, { form });
 
-    const currentPassword = form.data["current-password"];
-    const newPassword = form.data["new-password"];
-    const confirmPassword = form.data["confirm-password"];
+    const result = await authRequest(
+      event,
+      "/change-password",
+      {
+        currentPassword: form.data["current-password"],
+        newPassword: form.data["new-password"],
+        revokeOtherSessions: true
+      },
+      "Could not update your password. Please try again."
+    );
+    if (result.error) return fail(result.status, { form, error: result.error });
 
-    if (newPassword !== confirmPassword) {
-      return fail(400, {
-        form,
-        error: "New password and confirmation do not match"
-      });
-    }
-
-    try {
-      await auth.api.changePassword({
-        body: { newPassword, currentPassword, revokeOtherSessions: true },
-        headers: request.headers
-      });
-      return { form, success: true };
-    } catch (err) {
-      console.error("Error updating password:", err);
-      return fail(500, {
-        form,
-        error: "Failed to update password. Please try again later."
-      });
-    }
+    return { form };
   }
 };
