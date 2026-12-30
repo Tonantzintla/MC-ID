@@ -1,7 +1,6 @@
 import path from "node:path";
 import js from "@eslint/js";
 import { plugin as shadcn } from "@shadcn/lint";
-import prettier from "eslint-config-prettier";
 import svelte from "eslint-plugin-svelte";
 import { defineConfig, includeIgnoreFile } from "eslint/config";
 import globals from "globals";
@@ -19,8 +18,6 @@ export default defineConfig(
   js.configs.recommended,
   ts.configs.recommended,
   svelte.configs.recommended,
-  prettier,
-  svelte.configs.prettier,
   {
     languageOptions: {
       globals: {
@@ -39,7 +36,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: true,
-        extraFileExtensions: [".svelte"], // Add support for additional file extensions, such as .svelte
+        extraFileExtensions: [".svelte"],
         parser: ts.parser
       }
     }
@@ -71,7 +68,7 @@ export default defineConfig(
               pattern: "^(Card(Content|Header|Footer|Title)|Item(Content|Description)|AccordionContent|SidebarFooter)$",
               allow: ["layout", "gap-*", "gap-x-*", "gap-y-*", "space-x-*", "space-y-*"]
             },
-            // The calendar and filter popovers bring their own padding.
+            // The filter popover brings its own padding.
             { pattern: "^PopoverContent$", allow: ["layout", "gap-*", "space-y-*", "p-0"] },
             // Auth and settings cards sit on the page background; danger zones are tinted red; compact list cards drop the top padding.
             {
@@ -108,13 +105,12 @@ export default defineConfig(
               ]
             },
             { pattern: "^CopyButton$", allow: ["layout", "px-0", "text-muted-foreground", "bg-transparent"] },
-            { pattern: "^Badge$", allow: ["layout", "rounded-sm", "px-1"] },
+            { pattern: "^Badge$", allow: ["layout", "rounded-sm", "px-1", "font-normal"] },
             // Dimmed, tighter rows for disabled or secondary list items.
             { pattern: "^Item$", allow: ["layout", "opacity-*", "py-*", "px-0"] },
             { pattern: "^Alert$", allow: ["layout", "border-destructive"] },
             { pattern: "^InputOtpSlot$", allow: ["layout", "text-2xl", "text-4xl"] },
-            // Room for the calendar button drawn over the date input.
-            { pattern: "^Input$", allow: ["layout", "bg-background", "pe-10"] },
+            { pattern: "^Input$", allow: ["layout", "bg-background"] },
             { pattern: "^DropdownMenuContent$", allow: ["layout", "rounded-lg"] },
             // The menu content overrides the destructive variant's red text, so destructive items set it themselves.
             { pattern: "^DropdownMenuItem$", allow: ["layout", "text-destructive"] },
@@ -134,8 +130,6 @@ export default defineConfig(
   },
   {
     rules: {
-      "svelte/no-at-html-tags": "off",
-      "svelte/no-useless-mustaches": "off",
       "no-nested-ternary": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",
@@ -149,57 +143,16 @@ export default defineConfig(
           ignoreRestSiblings: true
         }
       ],
-      "no-console": [
-        "error",
-        {
-          allow: [
-            "info",
-            "warn",
-            "dir",
-            "timeLog",
-            "assert",
-            "clear",
-            "count",
-            "countReset",
-            "group",
-            "groupEnd",
-            "table",
-            "dirxml",
-            "error",
-            "groupCollapsed",
-            "Console",
-            "profile",
-            "profileEnd",
-            "timeStamp",
-            "context",
-            "time",
-            "timeEnd"
-          ]
-        }
-      ]
+      "no-console": ["error", { allow: ["info", "warn", "error", "time", "timeEnd"] }]
     }
   },
   {
     files: ["src/**/*.ts", "src/**/*.svelte"],
-    ignores: ["src/lib/components/ui/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [importPathPattern] }]
     }
   },
   {
-    ignores: [
-      "**/.DS_Store",
-      "**/node_modules/",
-      "**/build/",
-      "**/.svelte-kit/",
-      "**/package/",
-      "**/.env",
-      "**/.env.*",
-      "**/pnpm-lock.yaml",
-      "**/package-lock.json",
-      "**/yarn.lock",
-      "**/static/",
-      "**/lib/components/{ui,blocks}/**"
-    ]
+    ignores: ["static/", "src/lib/components/ui/**"]
   }
 );

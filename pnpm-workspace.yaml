@@ -15,5 +15,3 @@ permissions:
     skills: [vite-devtools-svelte-perf-audit, vite-devtools-svelte-perf-fix]
   "@tanstack/svelte-table":
     skills: true
-minimumReleaseAgeExclude:
-  - node@26.15.1

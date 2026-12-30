@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import adapter from "@sveltejs/adapter-node";
-import { enhancedImages } from "@sveltejs/enhanced-img";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { svelteDevtools } from "@sveltejs/vite-devtools-svelte";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, searchForWorkspaceRoot } from "vite";
+import { searchForWorkspaceRoot } from "vite";
+import { defineConfig } from "vitest/config";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
@@ -17,11 +17,8 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     svelteDevtools(),
-    enhancedImages(),
     tailwindcss(),
     sveltekit({
-      // Consult https://svelte.dev/docs/kit/integrations
-      // for more information about preprocessors
       preprocess: vitePreprocess(),
 
       compilerOptions: {
@@ -41,16 +38,11 @@ export default defineConfig(({ command }) => ({
       csp: {
         mode: "auto",
         directives: {
-          "script-src": ["self", "unsafe-inline", "wasm-unsafe-eval"],
+          "script-src": ["self"],
+          // Svelte's server-rendered `onload="this.__e=event"`, which catches images that load before hydration.
+          "script-src-attr": ["unsafe-hashes", "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I="],
           "style-src": ["self", "unsafe-inline"],
-          "img-src": [
-            "self",
-            "data:",
-            "https://mc-id.com",
-            "https://nmsr.nickac.dev",
-            "https://cdn.discordapp.com",
-            "https:"
-          ],
+          "img-src": ["self", "data:", "https:"],
           "connect-src": ["self", "https://mc-id.com"],
           "font-src": ["self"],
           "worker-src": ["self"]
@@ -58,7 +50,6 @@ export default defineConfig(({ command }) => ({
       },
 
       version: {
-        // in ms
         pollInterval: 1000 * 60 // 1 minute
       },
 
@@ -74,9 +65,7 @@ export default defineConfig(({ command }) => ({
       "#lib": `${root}/src/lib`,
       "#db": `${root}/src/lib/server/db`,
       "#routes": `${root}/src/routes`,
-      "#params": `${root}/src/params.ts`,
       $api: `${root}/src/api`,
-      $src: `${root}/src`,
       $ui: `${root}/src/lib/components/ui`,
       $utils: `${root}/src/lib/utils.ts`,
       "$utils.js": `${root}/src/lib/utils.ts`,
