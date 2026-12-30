@@ -1,8 +1,8 @@
 <script lang="ts">
   import * as Card from "$ui/card";
   import { CopyButton } from "$ui/extras/copy-button";
+  import { Scope } from "#lib/scopes";
   import AppForm from "../app-form.svelte";
-  import { AppFormVariant } from "../types.d";
   import type { PageProps } from "./$types";
 
   const { data }: PageProps = $props();
@@ -14,7 +14,7 @@
     { label: "Token endpoint", value: configuration.tokenEndpoint },
     { label: "UserInfo endpoint", value: configuration.userInfoEndpoint },
     { label: "Signing keys", value: configuration.jwksUri },
-    { label: "Logout endpoint", value: configuration.endSessionEndpoint }
+    { label: "Logout endpoint", value: data.appData.enable_end_session ? configuration.endSessionEndpoint : undefined }
   ]);
   const authMethod = $derived(data.appForm.data.tokenEndpointAuthMethod);
   const usesClientSecret = $derived(authMethod === "client_secret_basic" || authMethod === "client_secret_post");
@@ -22,28 +22,26 @@
   config: [{
     providerId: "mc-id",
     clientId: ${JSON.stringify(data.appData.client_id)},
-    clientSecret: MC_ID_CLIENT_SECRET,
+    clientSecret: process.env.MCID_CLIENT_SECRET!,
     discoveryUrl: ${JSON.stringify(configuration.discoveryUrl)},
     scopes: ${JSON.stringify(data.appForm.data.scopes)},
-    pkce: true,
     tokenEndpointAuth: { method: ${JSON.stringify(authMethod)} }
   }]
 })`);
 </script>
 
 <div class="mx-auto flex w-full max-w-xl flex-col justify-start gap-8 self-center px-2 md:px-0">
-  <Card.Root>
+  <Card.Root class="bg-background">
     <Card.Header>
       <Card.Title>Edit app</Card.Title>
-      <Card.Description>Manage your app's details and OAuth configuration.</Card.Description>
     </Card.Header>
     <Card.Content>
       {#key data.appData.client_id}
-        <AppForm variant={AppFormVariant.EDIT} {data} />
+        <AppForm {data} />
       {/key}
     </Card.Content>
   </Card.Root>
-  <Card.Root>
+  <Card.Root class="bg-background">
     <Card.Header>
       <Card.Title>Connect to MC-ID</Card.Title>
       <Card.Description>
@@ -73,9 +71,14 @@
       {/if}
       {#if usesClientSecret}
         <p class="text-sm text-muted-foreground">
-          For Better Auth's genericOAuth plugin, set tokenEndpointAuth explicitly. Keep MC_ID_CLIENT_SECRET in your
+          For Better Auth's genericOAuth plugin, set tokenEndpointAuth explicitly. Keep MCID_CLIENT_SECRET in your
           server environment.
         </p>
+        {#if !data.appForm.data.scopes.includes(Scope.EMAIL)}
+          <p class="text-sm text-muted-foreground">
+            Better Auth can't sign anyone in without an email address. Enable the Email scope on this app first.
+          </p>
+        {/if}
         <pre class="overflow-x-auto rounded-md bg-muted p-4 text-sm"><code>{integrationExample}</code></pre>
         <CopyButton text={integrationExample} variant="outline">Copy Better Auth configuration</CopyButton>
       {:else if authMethod === "private_key_jwt"}
@@ -90,8 +93,8 @@
         </p>
       {/if}
       <p class="text-sm text-muted-foreground">
-        Request only the scopes your app needs. Refresh tokens require both the refresh_token grant and offline_access
-        in the authorization request.
+        Request only the scopes your app needs. To get refresh tokens, enable the Offline access scope on this app and
+        request offline_access.
       </p>
     </Card.Content>
   </Card.Root>

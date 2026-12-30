@@ -1,7 +1,6 @@
 <script lang="ts">
   import * as Accordion from "$ui/accordion";
   import * as Alert from "$ui/alert";
-  import { Button } from "$ui/button";
   import { Checkbox } from "$ui/checkbox";
   import * as Form from "$ui/form";
   import { Input } from "$ui/input";
@@ -10,9 +9,10 @@
   import { untrack } from "svelte";
   import type { Infer, SuperForm } from "sveltekit-superforms";
   import type { AppSchema } from "./schema";
+  import StringListField from "./string-list-field.svelte";
 
   const { appForm, isEdit }: { appForm: SuperForm<Infer<AppSchema>>; isEdit: boolean } = $props();
-  const { form, errors } = untrack(() => appForm);
+  const { form } = untrack(() => appForm);
   const applicationTypes = [
     { value: "web", label: "Web application" },
     { value: "native", label: "Native application" }
@@ -30,8 +30,10 @@
 </script>
 
 <Accordion.Root type="multiple" value={["authentication"]}>
-  <Accordion.Item value="authentication">
-    <Accordion.Trigger>Client authentication</Accordion.Trigger>
+  <Accordion.Item value="authentication" class="group/authentication">
+    <div class="group-has-data-fs-error/authentication:text-destructive">
+      <Accordion.Trigger>Client authentication</Accordion.Trigger>
+    </div>
     <Accordion.Content class="flex flex-col gap-4">
       <Form.Field form={appForm} name="applicationType">
         <Form.Control>
@@ -60,10 +62,7 @@
               bind:value={$form.tokenEndpointAuthMethod}
               disabled={isEdit}
               onValueChange={(value) => {
-                if (value && value !== "private_key_jwt" && !isEdit) {
-                  $form.jwks = "";
-                  $form.jwksUri = "";
-                }
+                if (value && value !== "private_key_jwt" && !isEdit) $form.jwks = "";
               }}>
               <Select.Trigger {...props} class="w-full">{selectedAuthMethod}</Select.Trigger>
               <Select.Content>
@@ -84,7 +83,7 @@
       </p>
       {#if isEdit}
         <p class="text-sm text-muted-foreground">
-          Authentication method and public key source are fixed at registration. Create a new app to change them.
+          The authentication method and public keys are fixed at registration. Create a new app to change them.
         </p>
       {/if}
       {#if $form.tokenEndpointAuthMethod === "private_key_jwt"}
@@ -93,22 +92,9 @@
             {#snippet children({ props })}
               <Form.Label>Public JWKS</Form.Label>
               <Form.Description>
-                Provide a JSON Web Key Set containing only public signing keys, or a JWKS URL below. Keep private keys
-                on your server.
+                Paste a JSON Web Key Set that contains only public signing keys. Keep private keys on your server.
               </Form.Description>
               <Textarea {...props} bind:value={$form.jwks} disabled={isEdit} rows={5} autocomplete="off" />
-            {/snippet}
-          </Form.Control>
-          <Form.FieldErrors />
-        </Form.Field>
-        <Form.Field form={appForm} name="jwksUri">
-          <Form.Control>
-            {#snippet children({ props })}
-              <Form.Label>JWKS URL</Form.Label>
-              <Form.Description>
-                Alternative to pasted keys. Requires an HTTPS origin trusted by the MC-ID operator.
-              </Form.Description>
-              <Input {...props} bind:value={$form.jwksUri} disabled={isEdit} type="url" />
             {/snippet}
           </Form.Control>
           <Form.FieldErrors />
@@ -121,28 +107,6 @@
           credentials and device authorization are not enabled.
         </Alert.Description>
       </Alert.Root>
-      <Form.Fieldset form={appForm} name="grantTypes">
-        <Form.Legend>Grant types</Form.Legend>
-        <Form.Description>
-          Authorization code is required. Enable refresh tokens only when you also select the offline_access scope.
-        </Form.Description>
-        <div class="flex flex-col gap-3">
-          <div class="flex items-center gap-2">
-            <Checkbox id="grant-code" checked disabled /><label for="grant-code">Authorization code</label>
-          </div>
-          <div class="flex items-center gap-2">
-            <Checkbox
-              id="grant-refresh"
-              checked={$form.grantTypes.includes("refresh_token")}
-              aria-invalid={!!$errors.grantTypes}
-              onCheckedChange={(checked) => {
-                $form.grantTypes = checked ? ["authorization_code", "refresh_token"] : ["authorization_code"];
-              }} />
-            <label for="grant-refresh">Refresh token</label>
-          </div>
-        </div>
-        <Form.FieldErrors />
-      </Form.Fieldset>
       <Form.Field form={appForm} name="dpopBoundAccessTokens">
         <Form.Control>
           {#snippet children({ props })}
@@ -158,46 +122,19 @@
       </Form.Field>
     </Accordion.Content>
   </Accordion.Item>
-  <Accordion.Item value="logout">
-    <Accordion.Trigger>Logout</Accordion.Trigger>
+  <Accordion.Item value="logout" class="group/logout">
+    <div class="group-has-data-fs-error/logout:text-destructive">
+      <Accordion.Trigger>Logout</Accordion.Trigger>
+    </div>
     <Accordion.Content class="flex flex-col gap-4">
-      <Form.Fieldset form={appForm} name="postLogoutRedirectUris">
-        <Form.Legend>Post-logout redirect URIs</Form.Legend>
-        <Form.Description>
-          Allowed destinations after a user signs out through the OpenID logout endpoint. An administrator must enable
-          end-session support for your app.
-        </Form.Description>
-        {#each $form.postLogoutRedirectUris as _, i (i)}
-          <Form.ElementField form={appForm} name="postLogoutRedirectUris[{i}]">
-            <Form.Control>
-              {#snippet children({ props })}
-                <Form.Label>Logout redirect URI {i + 1}</Form.Label>
-                <div class="flex gap-2">
-                  <Input {...props} bind:value={$form.postLogoutRedirectUris[i]} type="url" />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onclick={() => {
-                      $form.postLogoutRedirectUris = $form.postLogoutRedirectUris.filter((_, index) => index !== i);
-                    }}>
-                    Remove
-                  </Button>
-                </div>
-              {/snippet}
-            </Form.Control>
-            <Form.FieldErrors />
-          </Form.ElementField>
-        {/each}
-        <Form.FieldErrors />
-        <Button
-          type="button"
-          variant="outline"
-          onclick={() => {
-            $form.postLogoutRedirectUris = [...$form.postLogoutRedirectUris, ""];
-          }}>
-          Add logout URI
-        </Button>
-      </Form.Fieldset>
+      <StringListField
+        {appForm}
+        name="postLogoutRedirectUris"
+        legend="Post-logout redirect URIs"
+        description="Allowed destinations after a user signs out through the OpenID logout endpoint. An administrator must enable end-session support for your app."
+        itemLabel="Logout redirect URI"
+        placeholder="https://example.com/signed-out"
+        addLabel="Add logout URI" />
       <Form.Field form={appForm} name="backchannelLogoutUri">
         <Form.Control>
           {#snippet children({ props })}
@@ -216,29 +153,6 @@
             <Form.Label>Include session ID in logout notifications</Form.Label>
             <Form.Description>Request the session identifier (sid) in backchannel logout tokens.</Form.Description>
             <Checkbox {...props} bind:checked={$form.backchannelLogoutSessionRequired} />
-          {/snippet}
-        </Form.Control>
-        <Form.FieldErrors />
-      </Form.Field>
-    </Accordion.Content>
-  </Accordion.Item>
-  <Accordion.Item value="software">
-    <Accordion.Trigger>Software metadata</Accordion.Trigger>
-    <Accordion.Content class="flex flex-col gap-4">
-      <Form.Field form={appForm} name="softwareId">
-        <Form.Control>
-          {#snippet children({ props })}
-            <Form.Label>Software ID</Form.Label>
-            <Input {...props} bind:value={$form.softwareId} autocomplete="off" />
-          {/snippet}
-        </Form.Control>
-        <Form.FieldErrors />
-      </Form.Field>
-      <Form.Field form={appForm} name="softwareVersion">
-        <Form.Control>
-          {#snippet children({ props })}
-            <Form.Label>Software version</Form.Label>
-            <Input {...props} bind:value={$form.softwareVersion} autocomplete="off" />
           {/snippet}
         </Form.Control>
         <Form.FieldErrors />
