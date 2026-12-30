@@ -1,25 +1,17 @@
 import { db } from "#db";
+import { withPrimaryAccount } from "#db/with-primary-account";
 import type { PageServerLoad } from "./$types";
 
 export const load = (async () => {
   const rawApiKeys = await db.query.apikey.findMany({
     columns: { start: false, key: false },
-    with: {
-      user: {
-        columns: {},
-        with: {
-          minecraftAccounts: {
-            where: (ma, { eq }) => eq(ma.primary, true),
-            limit: 1
-          }
-        }
-      }
-    }
+    with: { user: withPrimaryAccount }
   });
 
   const apiKeys = rawApiKeys.map(({ user, ...apiKey }) => ({
     ...apiKey,
-    minecraftAccount: user.minecraftAccounts[0] ?? null
+    // No foreign key ties a key to its owner, so user is null once that account is deleted.
+    minecraftAccount: user?.minecraftAccounts[0] ?? null
   }));
 
   return { apiKeys };

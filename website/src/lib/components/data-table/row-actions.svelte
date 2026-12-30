@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { resolve } from "$app/paths";
+  import type { ResolvedPathname } from "$app/types";
   import { Button } from "$ui/button";
   import * as DropdownMenu from "$ui/dropdown-menu";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import { toast } from "svelte-sonner";
 
-  const { id }: { id: string } = $props();
+  const { href, noun, id, idLabel }: { href: ResolvedPathname; noun: string; id: string; idLabel: string } = $props();
 </script>
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon-sm" class="relative">
+      <Button {...props} variant="ghost" size="icon-sm">
         <span class="sr-only">Open menu</span>
         <EllipsisIcon />
       </Button>
@@ -22,9 +22,7 @@
       <DropdownMenu.Label>Actions</DropdownMenu.Label>
       <DropdownMenu.Item>
         {#snippet child({ props })}
-          <a href={resolve("/(protected)/dashboard/(admin)/admin/users/[userID]", { userID: id })} {...props}>
-            View user
-          </a>
+          <a {href} {...props}>View {noun}</a>
         {/snippet}
       </DropdownMenu.Item>
     </DropdownMenu.Group>
@@ -32,11 +30,11 @@
     <DropdownMenu.Item
       onclick={() =>
         toast.promise(navigator.clipboard.writeText(id), {
-          loading: "Copying user ID...",
-          success: "User ID copied to clipboard",
-          error: "Failed to copy user ID"
+          loading: `Copying ${idLabel}...`,
+          success: `Copied ${idLabel}`,
+          error: `Could not copy the ${idLabel}. Allow clipboard access and try again.`
         })}>
-      Copy user ID
+      Copy {idLabel}
     </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

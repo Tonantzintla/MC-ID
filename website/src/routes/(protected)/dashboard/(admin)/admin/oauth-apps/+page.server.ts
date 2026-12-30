@@ -1,21 +1,11 @@
 import { db } from "#db";
+import { withPrimaryAccount } from "#db/with-primary-account";
 import type { PageServerLoad } from "./$types";
 
 export const load = (async () => {
   const rawOauthClients = await db.query.oauthClient.findMany({
-    columns: { clientSecret: false, userId: false },
-    with: {
-      oauthClientReports: true,
-      user: {
-        columns: {},
-        with: {
-          minecraftAccounts: {
-            where: (ma, { eq }) => eq(ma.primary, true),
-            limit: 1
-          }
-        }
-      }
-    }
+    columns: { clientId: true, name: true, createdAt: true, disabled: true },
+    with: { oauthClientReports: { columns: { status: true } }, user: withPrimaryAccount }
   });
 
   const oauthClients = rawOauthClients.map(({ user, ...oauthClient }) => ({
