@@ -3,7 +3,7 @@ title: Manual OIDC
 description: Implement the MC-ID authorization code flow by hand or configure a generic OIDC client.
 ---
 
-import { Aside, Code, LinkButton } from "@astrojs/starlight/components";
+import { Code, LinkButton } from "@astrojs/starlight/components";
 
 Use this page when you configure a generic OIDC client or implement the standard (OIDC) flow yourself. Most libraries only need the issuer `https://mc-id.com` or the discovery URL `https://mc-id.com/.well-known/openid-configuration`. Endpoint URLs, scopes and claims are listed in [Scopes, claims and endpoints](/reference/scopes-and-claims/).
 
@@ -15,14 +15,9 @@ Use this page when you configure a generic OIDC client or implement the standard
 
 MC-ID follows OAuth 2.1 with OpenID Connect:
 
-- **PKCE is required.** Send `code_challenge` with `code_challenge_method=S256`. `plain` is not accepted.
+- **PKCE is required.** Send `code_challenge` with `code_challenge_method=S256`. `plain` is not accepted. The [Vanilla JS guide](/guides/vanilla-js/) has a complete implementation.
 - **Authorization code flow only.** `response_type` must be `code`, and the response comes back in the query string. The implicit and hybrid flows are not supported.
 - **ID tokens are signed with EdDSA** (Ed25519). Your JWT library must support EdDSA; see [Troubleshooting](/reference/troubleshooting/#eddsa-is-not-supported).
-
-<Aside type="caution">
-  Authorization requests without PKCE are rejected. The [Vanilla JS guide](/guides/vanilla-js/) has a complete
-  implementation.
-</Aside>
 
 ## Authorization request
 
@@ -87,7 +82,7 @@ For apps that cannot keep a secret, such as single-page or native apps. Send `cl
 
 ### `private_key_jwt`
 
-Register a public JWKS (or JWKS URL) on the app and sign an assertion with the matching private key. Send `client_id`, plus:
+Paste your public JWKS into the form when you create the app (you cannot change it later) and sign an assertion with the matching private key. Send `client_id`, plus:
 
 | Parameter               | Value                                                                                                                                                                                                                           |
 | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -150,7 +145,7 @@ Which claims each scope returns is listed under [claims](/reference/scopes-and-c
 
 ## Refresh tokens
 
-To get a refresh token, the app must have the refresh token grant enabled and the authorization request must include the `offline_access` scope. Exchange it with the same client authentication as the code exchange:
+To get a refresh token, enable the `offline_access` scope on the app and include it in the authorization request. Exchange it with the same client authentication as the code exchange:
 
 <Code
   code={`curl -X POST https://mc-id.com/api/auth/oauth2/token \\

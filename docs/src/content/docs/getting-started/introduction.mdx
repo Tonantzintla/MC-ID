@@ -3,7 +3,7 @@ title: Introduction
 description: How Sign in with MC-ID works and which integration to choose.
 ---
 
-import { Aside, Card, CardGrid, LinkButton, Steps } from "@astrojs/starlight/components";
+import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
 
 MC-ID is an open-source identity provider that lets users sign in to your app with their Minecraft account, after proving they own it.
 
@@ -31,20 +31,7 @@ MC-ID implements **OAuth 2.1** with **OpenID Connect (OIDC)**. It works like "Si
 
 ## Standard (OIDC) flow
 
-Use the standard OIDC flow for most apps.
-
-<CardGrid>
-  <Card title="Secure" icon="seti:lock">
-    OAuth 2.1 with required PKCE.
-  </Card>
-  <Card title="Single sign-on" icon="rocket">
-    Users link their Minecraft account once and can sign in to any app that uses MC-ID without launching Minecraft
-    again.
-  </Card>
-  <Card title="Standard" icon="document">
-    Works with any OIDC client library, such as Better Auth or Arctic. No MC-ID-specific APIs.
-  </Card>
-</CardGrid>
+Use the standard OIDC flow for most apps. It works with any OIDC client library, such as Better Auth or Arctic.
 
 First, [register your app](/getting-started/register-an-app/) to get a client ID and client secret. Then follow a guide:
 
