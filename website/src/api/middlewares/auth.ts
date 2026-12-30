@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { hashApiKey, type Permissions } from "$api/utils";
-import { logger } from "$api/utils/logger";
 import { os } from "@orpc/server";
 import type { RequestHeadersPluginContext } from "@orpc/server/plugins";
 import { eq } from "drizzle-orm";
+import { useLogger } from "evlog/sveltekit";
 import { z } from "zod";
 import { db } from "#db";
 import { auth } from "#lib/server/auth";
@@ -71,10 +71,9 @@ export const authMiddleware = (requiredPermissions: Permissions) =>
 
     // verifyApiKey never returns null: failures come back as valid:false with an error code
     if (!valid || !key) {
-      logger.warn(
-        { apiKeyFingerprint: fingerprintApiKey(apiKey), reason: error?.code ?? "Invalid API key" },
-        "Authentication failed"
-      );
+      useLogger().set({
+        auth: { apiKeyFingerprint: fingerprintApiKey(apiKey), reason: error?.code ?? "Invalid API key" }
+      });
 
       if (error?.code === "RATE_LIMITED") {
         // details is spread from the plugin's APIError body but missing from its return type
@@ -95,13 +94,16 @@ export const authMiddleware = (requiredPermissions: Permissions) =>
       });
     }
 
+    const log = useLogger();
+    log.set({ auth: { apiKeyId: key.id } });
+
     // better-auth checks only the key itself: a key outlives a ban and the deletion of its owner.
     const owner = await db.query.user.findFirst({
       where: (user) => eq(user.id, key.referenceId),
       columns: { banned: true, banExpires: true }
     });
     if (!owner || (owner.banned && (!owner.banExpires || owner.banExpires > new Date()))) {
-      logger.warn({ apiKeyId: key.id, reason: "Owner banned or deleted" }, "Authentication failed");
+      log.set({ auth: { reason: "Owner banned or deleted" } });
       throw errors.FORBIDDEN({
         message: "The owner of this API key is banned or no longer has an account",
         data: { reason: "API key owner banned or deleted" }

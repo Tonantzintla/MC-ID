@@ -2,8 +2,8 @@ import { base } from "$api/base";
 import { authMiddleware } from "$api/middlewares/auth";
 import { MinecraftUUIDSchema, VerificationCodeSchema } from "$api/schemas";
 import { defaultPermissions, getUsernameFromUuid, MAX_CODE_ATTEMPTS } from "$api/utils";
-import { logger } from "$api/utils/logger";
 import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { useLogger } from "evlog/sveltekit";
 import { z } from "zod";
 import { db } from "#db";
 import { verificationCodes } from "#lib/shared/db/schema";
@@ -95,7 +95,7 @@ export const verifyCode = base
       .returning({ id: verificationCodes.id });
     if (claimed.length === 0) throw errors.CODE_EXPIRED();
 
-    logger.info({ uuid: input.uuid, username }, "Code verified");
+    useLogger().set({ player: { uuid: input.uuid, username } });
 
     return { userId: input.uuid, username };
   });

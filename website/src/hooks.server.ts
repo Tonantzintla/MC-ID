@@ -1,12 +1,19 @@
 import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
-import { sequence, type Handle, type ServerInit } from "@sveltejs/kit/hooks";
+import { sequence, type Handle, type HandleServerError, type ServerInit } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
+import { initLogger, toLoggerConfig, toMiddlewareOptions } from "evlog";
+import { createEvlogHooks } from "evlog/sveltekit";
 import { createInitialModeExpression } from "mode-watcher";
 import { runMigrations } from "#db/migrate";
 import { accessRedirect } from "#lib/server/access-redirect";
 import { auth } from "#lib/server/auth";
 import { startCleanup } from "#lib/server/crons/cleanup-db";
+import config from "../evlog.config";
+
+initLogger(toLoggerConfig(config));
+
+const evlogHooks = createEvlogHooks(toMiddlewareOptions(config));
 
 export const init: ServerInit = async () => {
   if (building) return;
@@ -81,11 +88,26 @@ const headersHandler = (async ({ event, resolve }) => {
   return response;
 }) satisfies Handle;
 
-// Headers come first, because better-auth and the CSRF check answer without calling the handlers after them.
+// evlog times everything after it. Headers come next, because better-auth and the CSRF check answer without calling the
+// handlers after them.
 export const handle = sequence(
+  // evlog types `platform` for Cloudflare and Netlify only.
+  evlogHooks.handle as Handle,
   headersHandler,
   csrfHandler,
   betterAuthHandler,
   sessionHandler,
   accessHandler
 ) satisfies Handle;
+
+export const handleError: HandleServerError = (input) => {
+  const { log } = input.event.locals;
+  // evlog records only thrown errors, not why a remote function refused its arguments.
+  if (input.kind === "validation") {
+    log.warn("Remote function validation failed", {
+      validation: { remote: input.remote?.name, issues: input.issues }
+    });
+  }
+  // An error from one of the hooks above is already on the event, and evlog warns when it is added again.
+  if (!log.getContext().error) return evlogHooks.handleError(input);
+};

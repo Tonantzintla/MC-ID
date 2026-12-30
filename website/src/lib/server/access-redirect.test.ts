@@ -6,11 +6,11 @@ const user = { role: "user" } as App.Locals["user"];
 const admin = { role: "user,admin" } as App.Locals["user"];
 const primaryMcAccount = { uuid: "0".repeat(32), username: "Steve" };
 
-const go = (routeId: string, path: string, locals: App.Locals, isRemoteRequest = false) =>
+const go = (routeId: string, path: string, locals: Omit<App.Locals, "log">, isRemoteRequest = false) =>
   accessRedirect({
     route: { id: routeId } as RequestEvent["route"],
     url: new URL(path, "https://mc-id.com"),
-    locals,
+    locals: locals as App.Locals,
     isRemoteRequest
   });
 
